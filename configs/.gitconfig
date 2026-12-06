@@ -1,0 +1,13 @@
+[user]
+	name = Ibrahim Hussain
+	email = ibrahimbeaconarion@gmail.com
+[init]
+	defaultBranch = main
+[core]
+	editor = nano
+[push]
+	default = simple
+[merge]
+	tool = vscode
+[mergetool "vscode"]
+	cmd = code --wait \"$MERGED\"

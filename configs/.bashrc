@@ -132,3 +132,17 @@ alias ports='ss -tulpen'
 alias myip='ip -brief addr'
 alias please='sudo'
 
+# Root-level service and journal helpers. The real systemctl and journalctl
+# commands remain untouched for commands such as `systemctl --user`.
+sctl() {
+    sudo systemctl "$@"
+}
+
+jctl() {
+    sudo journalctl "$@"
+}
+
+# export NVM_DIR="$HOME/.nvm"
+# [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
+# [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+# export OLLAMA_MODELS=/dataDrive/Games/AI
