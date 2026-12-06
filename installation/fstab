@@ -12,7 +12,7 @@ UUID=6ACC-B0AF      	/boot     	vfat      	rw,relatime,fmask=0022,dmask=0022,cod
 UUID=969eab0b-556e-499b-8553-8f875b409539	none      	swap      	defaults  	0 0
 
 # /dev/sdb1 - Data Drive
-UUID=E278D03778D00C63    /DataDrive    ntfs-3g    defaults,nofail,uid=1000,gid=1000,dmask=022,fmask=133    0    0
+UUID=     /dataDrive    ntfs-3g    defaults,nofail,uid=1000,gid=1000,dmask=022,fmask=133    0    0
 
 # /dev/sda2 - Windows OS Drive
-UUID=D2AA9791AA977129    /Windows      ntfs-3g    defaults,nofail,uid=1000,gid=1000,dmask=022,fmask=133    0    0
+UUID=     /windows      ntfs-3g    defaults,nofail,uid=1000,gid=1000,dmask=022,fmask=133    0    0

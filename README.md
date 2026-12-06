@@ -1,7 +1,7 @@
 <h1 align="center">archRicePack</h1>
 
 <p align="center">
-  <strong>A reproducible Arch Linux GNOME rice pack with MacTahoe styling, Dash-to-Dock, Fastfetch, VS Code sync, Google Chrome, and optional local AI tooling.</strong>
+  <strong>A reproducible Arch Linux GNOME rice pack with MacOS styling.</strong>
 </p>
 
 <p align="center">

@@ -40,8 +40,9 @@ Next, edit the GDM configuration file to disable Wayland and force the X11 backe
 ```bash
 sudo nano /etc/gdm/custom.conf
 ```
-In this file, find the line that says `#WaylandEnable=false` and **uncomment it** by removing the `#`. It should look like this:
+In this file, find the line that says `#WaylandEnable=false` and **uncomment it** by removing the `#`. If the line is not there then add it under the `[daemon]` section. It should look like this:
 ```ini
+[daemon]
 WaylandEnable=false
 ```
 This setting tells GDM to use the Xorg backend by default.
