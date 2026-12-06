@@ -1,0 +1,51 @@
+[
+  {
+    "name": "Copilot",
+    "vendor": "copilot",
+    "settings": {
+      "gpt-5-mini": {
+        "reasoningEffort": "high"
+      },
+      "auto": {
+        "tier": "intelligence"
+      }
+    }
+  },
+  {
+    "name": "TogetherAI(this file where we can cutomise endpoints)",
+    "vendor": "customendpoint",
+    "apiKey": "add-api-key-here-from-env-file",
+    "apiType": "messages",
+    "models": [
+      {
+        "id": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "name": "deepseek-ai/DeepSeek-V4.1-Flash",
+        "url": "https://api.together.xyz/v1/chat/completions",
+        "toolCalling": true,
+        "vision": true,
+        "maxInputTokens": 128000,
+        "maxOutputTokens": 16000
+      }
+    ]
+  },
+  {
+    "name": "NVIDIA ",
+    "vendor": "customendpoint",
+    "apiKey": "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",
+    "apiType": "messages",
+    "baseURL": "https://integrate.api.nvidia.com/v1",
+    "models": [
+      //(add model names here)
+      {      }
+    ]
+  },
+  {
+    "name": "Copilot",
+    "vendor": "agent-host-copilotcli",
+    "settings": {
+      "auto": {
+        "tier": "intelligence"
+      }
+    }
+  }
+]

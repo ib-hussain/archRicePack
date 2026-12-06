@@ -1,0 +1,62 @@
+{
+  "servers": {
+    "ghidra": {
+      "type": "stdio",
+      "command": "D:/Downloads/ReverseEngineering/apk-rea/Cars/.venv/Scripts/uvx.exe",
+      "args": [
+        "--from",
+        "D:/Downloads/ReverseEngineering/GhidraMCP-release-2-0-extract/GhidraMCP-release-2-0/ghidra_mcp-2.0.0-py3-none-any.whl",
+        "ghidra-mcp",
+        "--ghidra-server",
+        "http://127.0.0.1:8080/"
+      ]
+    },
+    "rea": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "rea-agents@latest",
+        "mcp"
+      ]
+    },
+    "mobile-mcp": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@mobilenext/mobile-mcp@latest"
+      ]
+    },
+    "android-mcp": {
+      "command": "D:/Downloads/ReverseEngineering/apk-rea/Cars/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "android_mcp"
+      ]
+    },
+    "packet-tracer": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/kiskander/pt-mcp-server", "pt-mcp"]
+    },
+	"GitKraken": {
+		"type": "stdio",
+		"command": "c:\\Users\\ibrahim\\AppData\\Roaming\\Code\\User\\globalStorage\\eamodio.gitlens\\gk.exe",
+		"args": [
+			"mcp",
+			"--host=vscode",
+			"--source=gitlens",
+			"--scheme=vscode"
+		],
+		"cwd": "c:\\Users\\ibrahim\\AppData\\Roaming\\Code\\User\\globalStorage\\eamodio.gitlens"
+	},
+	"pylance mcp server": {
+		"type": "http",
+		"transport": "http",
+		"url": "http://localhost:50586/stream",
+		"headers": {
+			"authorization": "07df88d45e08d9b57951612a144b279039e1fcec369fc3fc377a48ba2d4f3adb"
+		}
+	}
+  }
+}

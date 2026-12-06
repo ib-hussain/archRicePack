@@ -5,6 +5,8 @@ source "$SCRIPT_DIR/00-common.sh"
 
 require_user_session
 
+mkdir -p /home/ibrahim/nano-backups
+
 log "Installing pacman packages."
 
 while IFS= read -r pkg; do

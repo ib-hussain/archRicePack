@@ -1,21 +1,73 @@
 // Place your key bindings in this file to override the defaults
 [
+    // removal
     {
         "key": "ctrl+shift+'",
         "command": "workbench.action.terminal.new",
         "when": "terminalProcessSupported || terminalWebExtensionContributedProfile"
     },
     {
-        "key": "ctrl+shift+;",
-        "command": "workbench.action.terminal.new",
-        "when": "terminalProcessSupported || terminalWebExtensionContributedProfile"
+        "key": "ctrl+shift+a",
+        "command": "workbench.action.terminal.selectAll"
     },
     {
-        "key": "ctrl+shift+l",
-        "command": "workbench.action.terminal.new",
-        "when": "terminalProcessSupported || terminalWebExtensionContributedProfile"
+        "key": "f4",
+        "command": "explorer.newFolder"
     },
-    // removals
+    {
+        "key": "f3",
+        "command": "explorer.newFile"
+    },
+    {
+        "key": "f4",
+        "command": "-references-view.next",
+        "when": "reference-list.hasResult && references-view.canNavigate"
+    },
+    {
+        "key": "f4",
+        "command": "-search.action.focusNextSearchResult",
+        "when": "hasSearchResult || inSearchEditor"
+    },
+    {
+        "key": "f4",
+        "command": "-goToNextReference",
+        "when": "inReferenceSearchEditor || referenceSearchVisible"
+    },
+    {
+        "key": "f3",
+        "command": "-editor.action.nextMatchFindAction",
+        "when": "editorFocus"
+    },
+    {
+        "key": "f3",
+        "command": "-workbench.action.terminal.findNext",
+        "when": "terminalFindFocused && terminalHasBeenCreated || terminalFindFocused && terminalProcessSupported || terminalFocusInAny && terminalHasBeenCreated || terminalFocusInAny && terminalProcessSupported"
+    },
+    {
+        "key": "f3",
+        "command": "-list.find",
+        "when": "listFocus && listSupportsFind"
+    },
+    {
+        "key": "f3",
+        "command": "-list.find.replInputFocus",
+        "when": "view == 'workbench.panel.repl.view'"
+    },
+    {
+        "key": "f3",
+        "command": "-notebook.findNext.fromWidget",
+        "when": "findWidgetVisible && notebookEditorFocused"
+    },
+    {
+        "key": "f3",
+        "command": "-workbench.action.browser.findNext",
+        "when": "browserFindWidgetVisible && activeEditor == 'workbench.editor.browser'"
+    },
+    {
+        "key": "f3",
+        "command": "-workbench.action.chat.findNext",
+        "when": "chatFindSupported && inChat && !editorFocus"
+    },
     {
         "key": "ctrl+shift+`",
         "command": "-workbench.action.terminal.new",
@@ -27,23 +79,72 @@
         "when": "breadcrumbsPossible && breadcrumbsVisible"
     },
     {
-        "key": "ctrl+shift+l",          
+        "key": "ctrl+shift+l",
         "command": "-editor.action.selectHighlights",
-        "when": "editorFocus" 
+        "when": "editorFocus"
     },
     {
         "key": "ctrl+shift+l",
         "command": "-addCursorsAtSearchResults",
-        "when": "fileMatchOrMatchFocus && searchViewletVisible" 
+        "when": "fileMatchOrMatchFocus && searchViewletVisible"
     },
     {
         "key": "ctrl+shift+l",
         "command": "-notebook.selectAllFindMatches",
-        "when": "config.notebook.multiCursor.enabled && notebookFindWidgetFocused || config.notebook.multiCursor.enabled && notebookCellEditorFocused && activeEditor == 'workbench.editor.notebook'" 
+        "when": "config.notebook.multiCursor.enabled && notebookFindWidgetFocused || config.notebook.multiCursor.enabled && notebookCellEditorFocused && activeEditor == 'workbench.editor.notebook'"
     },
     {
         "key": "ctrl+shift+l",
         "command": "-selectAllSearchEditorMatches",
-        "when": "inSearchEditor" 
+        "when": "inSearchEditor"
+    },
+    {
+        "key": "ctrl+shift+a",
+        "command": "-workbench.action.browser.quickOpen",
+        "when": "activeEditor == 'workbench.editor.browser'"
+    },
+    {
+        "key": "ctrl+shift+a",
+        "command": "-workbench.action.chat.focusQuestionCarousel",
+        "when": "chatHasQuestionCarousel && inChat"
+    },
+    {
+        "key": "ctrl+shift+a",
+        "command": "-workbench.action.chat.focusConfirmation",
+        "when": "accessibilityModeEnabled && chatIsEnabled && !chatHasQuestionCarousel"
+    },
+    {
+        "key": "ctrl+shift+a",
+        "command": "-workbench.action.openAgentsWindow",
+        "when": "config.chat.agent.enabled && !accessibilityModeEnabled && !chatSetupDisabledInWorkspace && !chatSetupHidden && !isAuxiliaryWindow && !isSessionsWindow"
+    },
+    {
+        "key": "ctrl+shift+a",
+        "command": "-markdown.editor.cursorLogicalLineStartSelect",
+        "when": "false"
+    },
+    {
+        "key": "ctrl+shift+a",
+        "command": "-notification.acceptPrimaryAction",
+        "when": "accessibilityModeEnabled && notificationFocus || accessibilityModeEnabled && notificationToastsVisible"
+    },
+// addition
+    {
+        "key": "ctrl+shift+'",
+        "command": "workbench.action.terminal.new",
+        "when": "terminalProcessSupported || terminalWebExtensionContributedProfile"
+    },
+    {
+        "key": "ctrl+shift+a",
+        "command": "workbench.action.terminal.selectAll"
+    },
+    {
+        "key": "f4",
+        "command": "explorer.newFolder"
+    },
+    {
+        "key": "f3",
+        "command": "explorer.newFile"
     }
+    // somehting else:
 ]
