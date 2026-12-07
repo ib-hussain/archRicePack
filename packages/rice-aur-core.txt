@@ -3,7 +3,4 @@
 
 google-chrome
 visual-studio-code-bin
-gnome-shell-extension-dash-to-dock-git
 ventoy-bin
-yay
-yay-debug

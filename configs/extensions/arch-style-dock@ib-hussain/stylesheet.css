@@ -1,0 +1,64 @@
+/*
+ * MacOS Dock — GNOME Shell actor styles
+ *
+ * The reference measurements come from examples/production-mockup.html:
+ * 60px dock height, 20px bottom clearance, 16px container radius,
+ * 13px backdrop blur, 50px item size, and 5px/10px Cairo details.
+ *
+ * Layout and magnification are calculated in src/lib/model.ts and applied in
+ * src/lib/dockView.ts. This stylesheet is intentionally limited to paint styles
+ * that St can render directly. Geometry must not be recreated here.
+ */
+
+/* The translucent dock glass from the production mockup. */
+.macos-dock-container {
+  background-color: rgba(83, 83, 83, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+}
+
+/* Backdrop sampling uses three nonoverlapping rectangles within the 16px corner radius.
+ * A nearly transparent fill makes the sampling surface paint on every Shell theme. */
+.macos-dock-blur-region {
+  background-color: rgba(0, 0, 0, 0.01);
+}
+
+/* The shared tooltip box. Visibility and position are managed by DockView. */
+.macos-dock-tooltip {
+  background-color: rgba(0, 0, 0, 0.5);
+  border-radius: 5px;
+}
+
+/* Tooltip text matches the 16px regular macOS-style reference label. */
+.macos-dock-tooltip-label {
+  color: rgba(255, 255, 255, 0.9);
+  font-family: "San Francisco", "SF Pro Display", "SF Pro Text", "Cantarell", sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+/* Bin divider: one 1.5px visual border, snapped to the monitor scale in model.ts. */
+.macos-dock-divider {
+  background-color: rgba(255, 255, 255, 0.4);
+}
+
+/* Show Apps is the actual RGBA media/logo.png image. No tile is painted behind it. */
+.macos-dock-showapps {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+/* Clear inherited GNOME icon hover paint while the texture is scaled. */
+.macos-dock-icon {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+.macos-dock-icon:hover {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+}

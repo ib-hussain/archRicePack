@@ -3,9 +3,10 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/00-common.sh"
 
-require_user_session
+reexec_as_target_user_if_root "$0" "$@"
+require_normal_user
 
-mkdir -p /home/ibrahim/nano-backups
+mkdir -p "$TARGET_HOME/nano-backups"
 
 log "Installing pacman packages."
 

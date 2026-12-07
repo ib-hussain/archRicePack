@@ -4,6 +4,8 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/00-common.sh"
 
+reexec_as_target_user_if_root "$0" "$@"
+
 ###############################################################################
 # 07-setup-assets-grub-gdm-wallpaper.sh
 #
@@ -25,14 +27,6 @@ source "$SCRIPT_DIR/00-common.sh"
 ###############################################################################
 
 log "Applying assets: GRUB background, GDM background, fit-to-screen wallpaper rotation."
-
-run_root() {
-    if [[ "${EUID}" -eq 0 ]]; then
-        "$@"
-    else
-        sudo "$@"
-    fi
-}
 
 has_user_session() {
     [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" && -n "${XDG_RUNTIME_DIR:-}" && "${EUID}" -ne 0 ]]
@@ -89,7 +83,9 @@ safe_chown_user() {
     local path="$2"
 
     if [[ "$user" != "root" && -e "$path" ]]; then
-        run_root chown -R "$user:$user" "$path" || true
+        local group
+        group="$(id -gn "$user")"
+        run_root chown -R "$user:$group" "$path" || true
     fi
 }
 
@@ -126,6 +122,12 @@ install_grub_background() {
         run_root chmod 644 /boot/grub/bg.png
 
         if [[ -f /etc/default/grub ]]; then
+            if run_root grep -qE '^#?GRUB_BACKGROUND=' /etc/default/grub; then
+                run_root sed -i 's|^#\?GRUB_BACKGROUND=.*|GRUB_BACKGROUND="/boot/grub/bg.png"|' /etc/default/grub
+            else
+                printf '%s\n' 'GRUB_BACKGROUND="/boot/grub/bg.png"' |
+                    run_root tee -a /etc/default/grub >/dev/null
+            fi
             if command -v grub-mkconfig >/dev/null 2>&1; then
                 run_root grub-mkconfig -o /boot/grub/grub.cfg || warn "grub-mkconfig failed."
             fi
@@ -149,16 +151,14 @@ install_gdm_background() {
         run_root chmod 644 /usr/share/backgrounds/rice/ib.png
 
         if [[ -n "$target_home" && -d "$target_home" ]]; then
-            cp -a "$REPO_ROOT/assets/ib.png" "$target_home/.face" || run_root cp -a "$REPO_ROOT/assets/ib.png" "$target_home/.face" || true
-            chmod 644 "$target_home/.face" 2>/dev/null || true
+            run_root install -m0644 -o "$target_user" -g "$(id -gn "$target_user")" \
+                "$REPO_ROOT/assets/ib.png" "$target_home/.face"
             safe_chown_user "$target_user" "$target_home/.face"
             log "Installed user face image at $target_home/.face"
 
-            mkdir -p /var/lib/AccountsService/icons/
-            mkdir -p /var/lib/AccountsService/users/
-            sudo cp -a "$REPO_ROOT/assets/ib.png" /var/lib/AccountsService/icons/ibrahim     || true
-            # sudo cp -a "$REPO_ROOT/assets/ib.png" /var/lib/AccountsService/users/ibrahim     || true
-            sudo cp -a "$REPO_ROOT/assets/ib.png" /var/lib/AccountsService/icons/ibrahim.png || true
+            run_root mkdir -p /var/lib/AccountsService/icons /var/lib/AccountsService/users
+            run_root install -m0644 "$REPO_ROOT/assets/ib.png" \
+                "/var/lib/AccountsService/icons/$target_user.png" || true
 
         fi
 
@@ -189,6 +189,11 @@ install_wallpapers_raw_only() {
     local wall_src="$REPO_ROOT/assets/wallpapers"
     local wall_dest="$target_home/.local/share/backgrounds/rice/wallpapers"
 
+    if [[ ! -d "$wall_src" ]]; then
+        warn "Wallpaper source directory is missing: $wall_src"
+        return 0
+    fi
+
     mkdir -p "$wall_dest"
 
     mapfile -t source_images < <(
@@ -205,7 +210,11 @@ install_wallpapers_raw_only() {
 
     log "Installing ${#source_images[@]} wallpaper image(s) without resizing."
 
-    rm -rf "$wall_dest"
+    case "$wall_dest" in
+        "$target_home"/.local/share/backgrounds/rice/wallpapers) ;;
+        *) fail "Refusing to replace unexpected wallpaper path: $wall_dest" ;;
+    esac
+    rm -rf -- "$wall_dest"
     mkdir -p "$wall_dest"
 
     local img=""

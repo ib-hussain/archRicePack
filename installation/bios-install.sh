@@ -77,11 +77,15 @@ fi
 # BASE SYSTEM
 # ==========================================================
 
-    pacstrap /mnt base "$KERNEL_CHOICE" linux-firmware
-else
-    echo "Invalid KERNEL_CHOICE."
-    exit 1
-fi
+case "$KERNEL_CHOICE" in
+    linux|linux-lts|linux-zen|linux-hardened)
+        pacstrap /mnt base "$KERNEL_CHOICE" linux-firmware
+        ;;
+    *)
+        echo "Invalid KERNEL_CHOICE: $KERNEL_CHOICE" >&2
+        exit 1
+        ;;
+esac
 
 genfstab -U /mnt >> /mnt/etc/fstab
 

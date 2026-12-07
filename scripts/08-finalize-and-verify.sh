@@ -3,6 +3,7 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/00-common.sh"
 
+reexec_as_target_user_if_root "$0" "$@"
 require_user_session
 
 log "Finalising installation."
@@ -11,20 +12,14 @@ gtk-update-icon-cache -f -t "$HOME/.local/share/icons/Rice-Papirus" >/dev/null 2
 
 for uuid in \
     "user-theme@gnome-shell-extensions.gcampax.github.com" \
-    "dash-to-dock@micxgx.gmail.com" \
-    "hidetopbar@mathieu.bidon.ca" \
-    "arch-dock-icon@ib-hussain"
+    "start-overlay-in-application-view@Hex_cz" \
+    "rice-top-bar@ib-hussain" \
+    "arch-style-dock@ib-hussain"
 do
     if gnome-extensions list | grep -qx "$uuid"; then
         gnome-extensions enable "$uuid" || true
     fi
 done
-
-if gnome-extensions list | grep -qx "dash-to-dock@micxgx.gmail.com"; then
-    gnome-extensions disable "dash-to-dock@micxgx.gmail.com" >/dev/null 2>&1 || true
-    sleep 1
-    gnome-extensions enable "dash-to-dock@micxgx.gmail.com" >/dev/null 2>&1 || true
-fi
 
 nautilus -q >/dev/null 2>&1 || true
 
@@ -40,8 +35,8 @@ log "Verification summary:"
     echo "Favourites=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null || echo unavailable)"
     # echo "Power=$(powerprofilesctl get 2>/dev/null || echo unavailable)"
     echo
-    echo "Dash-to-Dock:"
-    dconf dump /org/gnome/shell/extensions/dash-to-dock/ 2>/dev/null || true
+    echo "MacOS dock:"
+    dconf dump /org/gnome/shell/extensions/arch-style-dock/ 2>/dev/null || true
     echo
     echo "Enabled extensions:"
     gnome-extensions list --enabled 2>/dev/null || true

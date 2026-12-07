@@ -2,13 +2,12 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-export ROOT_DIR
-
-source "$ROOT_DIR/scripts/00-common.sh"
-
 MODE="normal"
-TARGET_USER="${SUDO_USER:-${USER:-ibrahim}}"
+REQUESTED_TARGET_USER="${RICE_TARGET_USER:-${SUDO_USER:-}}"
+if [[ -z "$REQUESTED_TARGET_USER" && "$EUID" -ne 0 ]]; then
+    REQUESTED_TARGET_USER="$(id -un)"
+fi
+ORIGINAL_ARGS=("$@")
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -21,7 +20,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --target-user)
-            TARGET_USER="${2:?Missing value for --target-user}"
+            REQUESTED_TARGET_USER="${2:?Missing value for --target-user}"
             shift 2
             ;;
         --help|-h)
@@ -47,10 +46,20 @@ EOF_HELP
             exit 0
             ;;
         *)
-            fail "Unknown argument: $1"
+            printf 'Unknown argument: %s\n' "$1" >&2
+            exit 2
             ;;
     esac
 done
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export ROOT_DIR
+[[ -n "$REQUESTED_TARGET_USER" ]] && export RICE_TARGET_USER="$REQUESTED_TARGET_USER"
+source "$ROOT_DIR/scripts/00-common.sh"
+
+if [[ "$MODE" != "chroot" && "$EUID" -eq 0 ]]; then
+    reexec_as_target_user_if_root "$ROOT_DIR/install-rice.sh" "${ORIGINAL_ARGS[@]}"
+fi
 
 log "============================================================"
 log "archRicePack installer started"
@@ -80,11 +89,8 @@ case "$MODE" in
             "04-setup-extensions.sh"
             "05-apply-gnome-settings.sh"
             "07-setup-assets-grub-gdm-wallpaper.sh"
-            "08-finalize-and-verify.sh"
             "09-setup-vscode.sh"
             "10-setup-local-ai-ollama-openwebui.sh"
-            "11-apply-custom-showapps-icon.sh"
-            "05-apply-gnome-settings.sh"
             "14-system-stability.sh"
             "15-install-power-profiles.sh"
             "08-finalize-and-verify.sh"

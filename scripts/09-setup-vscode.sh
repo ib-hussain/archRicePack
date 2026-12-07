@@ -4,6 +4,7 @@ set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/00-common.sh"
 
+reexec_as_target_user_if_root "$0" "$@"
 require_user_session
 
 log "Setting up Nautilus Open with Code."

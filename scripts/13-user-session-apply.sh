@@ -5,6 +5,7 @@ IFS=$'\n\t'
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/00-common.sh"
 
+reexec_as_target_user_if_root "$0" "$@"
 require_user_session
 
 log "Starting archRicePack GNOME user-session stage."
@@ -18,7 +19,6 @@ STEPS=(
     "08-finalize-and-verify.sh"
     "09-setup-vscode.sh"
     "10-setup-local-ai-ollama-openwebui.sh"
-    "11-apply-custom-showapps-icon.sh"
     "08-finalize-and-verify.sh"
 )
 
