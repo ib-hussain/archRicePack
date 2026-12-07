@@ -19,6 +19,12 @@ readonly VERIFY_SOURCE="$PACMAN_SOURCE_DIR/verify-x11-snapshot"
 readonly HOOK_SOURCE="$PACMAN_SOURCE_DIR/00-archrice-x11-snapshot.hook"
 readonly VERIFY_DEST="/usr/local/lib/archRicePack/verify-x11-snapshot"
 readonly HOOK_DEST="/etc/pacman.d/hooks/00-archrice-x11-snapshot.hook"
+# These packages existed in current Arch repositories after the selected
+# snapshot, but have no matching package in the 2025-09-21 archive. They
+# cannot coexist with the archived version of their dependency stack.
+readonly -a SNAPSHOT_RETIRED_PACKAGES=(
+    python-brltty
+)
 
 MODE="configure"
 
@@ -134,11 +140,30 @@ install_permanent_policy() {
 }
 
 reconcile_system() {
+    local package_name=""
+    local -a installed_retirements=()
+
     if [[ -n "${XDG_SESSION_TYPE:-}" && "${XDG_SESSION_TYPE:-}" != "tty" ]]; then
         fail "Full snapshot reconciliation must not replace GNOME under a running graphical session. Switch to a TTY or use a chroot."
     fi
     if have_systemd && systemctl is-active --quiet gdm.service; then
         fail "GDM is running. Stop it from a TTY with: sudo systemctl isolate multi-user.target"
+    fi
+
+    # python-brltty 6.9.1 requires brltty 6.9.1, while the GNOME 48 archive
+    # contains brltty 6.7 and no corresponding python-brltty package. pacman
+    # cannot solve that transition itself because there is no downgrade target.
+    # Remove only this audited, incompatible package before the full snapshot
+    # transaction. A plain -R deliberately leaves unrelated dependencies alone.
+    for package_name in "${SNAPSHOT_RETIRED_PACKAGES[@]}"; do
+        if pacman -Q "$package_name" >/dev/null 2>&1; then
+            installed_retirements+=("$package_name")
+        fi
+    done
+    if ((${#installed_retirements[@]} > 0)); then
+        log "Removing packages unavailable from the $SNAPSHOT_DATE snapshot: ${installed_retirements[*]}"
+        run_root pacman -R --noconfirm "${installed_retirements[@]}" ||
+            fail "Could not remove an archive-incompatible package. Resolve its reverse dependencies, then rerun --prepare-x11."
     fi
 
     log "Reconciling all official packages to Arch snapshot $SNAPSHOT_DATE."
