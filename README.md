@@ -236,10 +236,11 @@ cd /home/ibrahim/archRicePack
 RICE_TARGET_USER=ibrahim bash scripts/01-pin-gnome-x11.sh --reconcile
 ```
 
-The reconciliation retires `python-brltty` when it is present: that newer
+The reconciliation force-removes `python-brltty` when it is present: that newer
 package requires `brltty 6.9.1`, while the selected archive has `brltty 6.7`
-and no matching Python binding. This is required for the full archive
-transaction to resolve.
+and no matching Python binding. The following full transaction downgrades Orca
+to its compatible archived version, so this controlled intermediate step is
+required for the full archive transaction to resolve.
 
 Do not “repair” the system by enabling live mirrors while GNOME remains pinned.
 That creates exactly the mixed dependency state the archive policy prevents.

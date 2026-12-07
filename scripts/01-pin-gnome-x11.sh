@@ -151,10 +151,15 @@ reconcile_system() {
     fi
 
     # python-brltty 6.9.1 requires brltty 6.9.1, while the GNOME 48 archive
-    # contains brltty 6.7 and no corresponding python-brltty package. pacman
-    # cannot solve that transition itself because there is no downgrade target.
-    # Remove only this audited, incompatible package before the full snapshot
-    # transaction. A plain -R deliberately leaves unrelated dependencies alone.
+    # contains brltty 6.7 and no corresponding python-brltty package. Current
+    # Orca depends on that Python binding, but archived Orca 48.6 depends on
+    # brltty directly. pacman cannot solve that two-version transition itself:
+    # it will not remove python-brltty while current Orca is still installed.
+    #
+    # Remove only this audited, unavailable package with -Rdd, then immediately
+    # execute the complete archive transaction below. That brief intermediate
+    # state lets pacman atomically downgrade Orca and the rest of the system to
+    # their compatible archived versions. No unrelated package is removed.
     for package_name in "${SNAPSHOT_RETIRED_PACKAGES[@]}"; do
         if pacman -Q "$package_name" >/dev/null 2>&1; then
             installed_retirements+=("$package_name")
@@ -162,8 +167,8 @@ reconcile_system() {
     done
     if ((${#installed_retirements[@]} > 0)); then
         log "Removing packages unavailable from the $SNAPSHOT_DATE snapshot: ${installed_retirements[*]}"
-        run_root pacman -R --noconfirm "${installed_retirements[@]}" ||
-            fail "Could not remove an archive-incompatible package. Resolve its reverse dependencies, then rerun --prepare-x11."
+        run_root pacman -Rdd --noconfirm "${installed_retirements[@]}" ||
+            fail "Could not remove an archive-incompatible package. Rerun --prepare-x11 from a TTY after resolving its reverse dependencies."
     fi
 
     log "Reconciling all official packages to Arch snapshot $SNAPSHOT_DATE."

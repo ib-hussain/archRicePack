@@ -67,12 +67,12 @@ Do not downgrade GNOME while a graphical GNOME session is running.
 The preparation stage performs a full `pacman -Syyuu` against the dated
 snapshot. It will not proceed from a running graphical session.
 
-During this conversion, the stage also removes `python-brltty` if it is
+During this conversion, the stage also force-removes `python-brltty` if it is
 installed. Current Arch shipped `python-brltty 6.9.1`, but the chosen archive
-contains `brltty 6.7` and no matching Python binding; retaining it makes pacman
-reject the otherwise valid full downgrade. The package is not required by this
-rice. If pacman reports a reverse dependency on it, decide whether that
-dependent software should remain before retrying the conversion.
+contains `brltty 6.7` and no matching Python binding. Current Orca depends on
+the newer binding, while archived Orca 48.6 depends directly on archived
+`brltty`; the short controlled removal allows the next complete transaction to
+downgrade the pair together. The binding is not required by this rice.
 
 ## Verification
 
