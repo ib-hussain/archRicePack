@@ -83,12 +83,13 @@ case "$MODE" in
     normal)
         require_user_session
         STEPS=(
+            "00-restore-home-directory.sh"
             "01-install-packages.sh"
             "06-configure-gnome-x11.sh"
             "02-restore-themes-and-configs.sh"
             "03-setup-terminal.sh"
+            "05-load-dconf-settings.sh"
             "04-setup-extensions.sh"
-            "05-apply-gnome-settings.sh"
             "07-setup-assets-grub-gdm-wallpaper.sh"
             "09-setup-vscode.sh"
             "10-setup-local-ai-ollama-openwebui.sh"

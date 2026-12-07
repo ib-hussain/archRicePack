@@ -66,6 +66,46 @@ log() { printf '%s [INFO] %s\n' "$(timestamp)" "$*" | tee -a "$LOG_FILE"; }
 warn() { printf '%s [WARN] %s\n' "$(timestamp)" "$*" | tee -a "$LOG_FILE" >&2; }
 fail() { printf '%s [ERROR] %s\n' "$(timestamp)" "$*" | tee -a "$LOG_FILE" >&2; exit 1; }
 
+on_error() {
+    local status="$1"
+    local line="$2"
+    local failed_command="$3"
+
+    warn "Command failed with status $status at line $line: $failed_command"
+    return "$status"
+}
+
+trap 'on_error "$?" "$LINENO" "$BASH_COMMAND"' ERR
+
+declare -a RICE_TEMP_PATHS=()
+
+register_temp_path() {
+    local path="$1"
+    [[ -n "$path" ]] && RICE_TEMP_PATHS+=("$path")
+}
+
+cleanup_temp_paths() {
+    local path=""
+    local temp_root="${TMPDIR:-/tmp}"
+
+    for path in "${RICE_TEMP_PATHS[@]}"; do
+        [[ -n "$path" ]] || continue
+        case "$path" in
+            "$temp_root"/archRicePack.* | /tmp/archRicePack.*)
+                rm -rf -- "$path"
+                ;;
+            *)
+                warn "Refusing to remove unexpected temporary path: $path"
+                ;;
+        esac
+    done
+}
+
+trap cleanup_temp_paths EXIT
+
+make_temp_dir() { mktemp -d "${TMPDIR:-/tmp}/archRicePack.XXXXXX"; }
+make_temp_file() { mktemp "${TMPDIR:-/tmp}/archRicePack.XXXXXX"; }
+
 run_root() {
     (($# > 0)) || return 64
     if [[ "$EUID" -eq 0 ]]; then
@@ -110,6 +150,8 @@ require_normal_user() {
         fail "Current user $(id -un) does not match target user $TARGET_USER."
 }
 
+require_regular_user() { require_normal_user; }
+
 have_user_session() {
     [[ "$EUID" -ne 0 && -n "${DBUS_SESSION_BUS_ADDRESS:-}" && -n "${XDG_RUNTIME_DIR:-}" ]]
 }
@@ -117,6 +159,53 @@ have_user_session() {
 require_user_session() {
     require_normal_user
     have_user_session || fail "GNOME session variables are missing. Log into GNOME and run from a terminal."
+}
+
+require_gnome_session() {
+    require_user_session
+    command -v gsettings >/dev/null 2>&1 ||
+        fail "gsettings is unavailable. Run the package stage first."
+    command -v gnome-extensions >/dev/null 2>&1 ||
+        fail "gnome-extensions is unavailable. Run the package stage first."
+}
+
+is_wsl() {
+    [[ -n "${WSL_INTEROP:-}" || -n "${WSL_DISTRO_NAME:-}" ]] ||
+        grep -qiE '(microsoft|wsl)' \
+            /proc/sys/kernel/osrelease /proc/version 2>/dev/null
+}
+
+have_systemd() {
+    [[ "$(ps -p 1 -o comm= 2>/dev/null | tr -d '[:space:]')" == "systemd" ]]
+}
+
+require_arch() {
+    local distro_id=""
+    local distro_like=""
+
+    [[ -r /etc/os-release ]] || fail "/etc/os-release is unavailable."
+    # shellcheck disable=SC1091
+    source /etc/os-release
+    distro_id="${ID:-}"
+    distro_like="${ID_LIKE:-}"
+    if [[ "$distro_id" != "arch" && " $distro_like " != *" arch "* ]]; then
+        if [[ "${ALLOW_UNSUPPORTED_DISTRO:-0}" == "1" ]]; then
+            warn "Unsupported distribution '$distro_id' allowed by ALLOW_UNSUPPORTED_DISTRO=1."
+        else
+            fail "This installer targets Arch Linux; detected '${PRETTY_NAME:-$distro_id}'."
+        fi
+    fi
+}
+
+require_command() {
+    command -v "$1" >/dev/null 2>&1 ||
+        fail "Required command is unavailable: $1"
+}
+
+assert_repo_path() {
+    local relative_path="$1"
+    [[ -e "$REPO_ROOT/$relative_path" ]] ||
+        fail "Required repository path is missing: $relative_path"
 }
 
 schema_exists() { gsettings list-schemas 2>/dev/null | grep -Fqx -- "$1"; }
@@ -166,11 +255,91 @@ copy_dir_contents() {
 }
 
 copy_file() {
-    local src="$1" dest="$2"
+    local src="$1" dest="$2" mode="${3:-}"
     [[ -f "$src" ]] || { warn "File missing, skipped: $src"; return 0; }
     mkdir -p -- "$(dirname -- "$dest")"
     cp -a -- "$src" "$dest"
+    [[ -z "$mode" ]] || chmod "$mode" "$dest"
     log "Copied $src -> $dest"
+}
+
+safe_chown_target() {
+    local path="$1"
+    [[ -e "$path" || -L "$path" ]] || return 0
+    if [[ "$EUID" -eq 0 ]]; then
+        chown -R "$TARGET_USER:$TARGET_GROUP" "$path"
+    fi
+}
+
+find_desktop_file() {
+    local desktop_id=""
+    local directory=""
+
+    for desktop_id in "$@"; do
+        for directory in \
+            "$TARGET_HOME/.local/share/applications" \
+            /usr/local/share/applications \
+            /usr/share/applications
+        do
+            if [[ -f "$directory/$desktop_id" ]]; then
+                printf '%s\n' "$directory/$desktop_id"
+                return 0
+            fi
+        done
+    done
+    return 1
+}
+
+download_file() {
+    local url="$1"
+    local destination="$2"
+
+    if command -v curl >/dev/null 2>&1; then
+        curl --fail --location --show-error --silent \
+            --retry 3 --retry-all-errors --connect-timeout 20 \
+            --output "$destination" "$url"
+    elif command -v wget >/dev/null 2>&1; then
+        wget --tries=3 --timeout=20 --output-document="$destination" "$url"
+    else
+        fail "Neither curl nor wget is available for downloading $url."
+    fi
+    [[ -s "$destination" ]] || fail "Downloaded file is empty: $url"
+}
+
+verify_sha256() {
+    local file="$1"
+    local expected="${2#sha256:}"
+    local actual=""
+
+    [[ "$expected" =~ ^[[:xdigit:]]{64}$ ]] ||
+        fail "No valid SHA-256 digest was supplied for $file."
+    actual="$(sha256sum "$file" | awk '{print $1}')"
+    [[ "${actual,,}" == "${expected,,}" ]] ||
+        fail "SHA-256 verification failed for $(basename -- "$file")."
+}
+
+font_family_available() {
+    local expected_family="$1"
+    local font_families=""
+
+    command -v fc-list >/dev/null 2>&1 || return 1
+    font_families="$(fc-list : family 2>/dev/null)" || return 1
+    grep -F -i -m 1 -- "$expected_family" <<<"$font_families" >/dev/null
+}
+
+wait_for_url() {
+    local url="$1"
+    local attempts="${2:-60}"
+    local pause_seconds="${3:-2}"
+    local attempt=""
+
+    for ((attempt = 1; attempt <= attempts; attempt++)); do
+        if curl -fsS --max-time 3 "$url" >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep "$pause_seconds"
+    done
+    return 1
 }
 
 install_pacman_package() {

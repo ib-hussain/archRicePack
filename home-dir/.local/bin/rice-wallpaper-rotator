@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+WALLPAPER_DIR="$HOME/.local/share/backgrounds/rice/wallpapers"
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/ubuntuRicePack/wallpaper.env"
+
+if [[ -r "$CONFIG_FILE" ]]; then
+    # shellcheck disable=SC1090
+    source "$CONFIG_FILE"
+fi
+
+INTERVAL="${RICE_WALLPAPER_INTERVAL:-5}"
+[[ "$INTERVAL" =~ ^[1-9][0-9]*$ ]] || INTERVAL=5
+
+apply_image() {
+    local image="$1"
+    local uri=""
+
+    uri="$(
+        python3 -c \
+            'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve().as_uri())' \
+            "$image"
+    )"
+
+    gsettings set org.gnome.desktop.background picture-options 'scaled'
+    gsettings set org.gnome.desktop.background primary-color '#000000'
+    gsettings set org.gnome.desktop.background secondary-color '#000000'
+    gsettings set org.gnome.desktop.background color-shading-type 'solid'
+    gsettings set org.gnome.desktop.background picture-uri "$uri"
+    gsettings set org.gnome.desktop.background picture-uri-dark "$uri"
+    gsettings set org.gnome.desktop.screensaver picture-options 'scaled'
+    gsettings set org.gnome.desktop.screensaver picture-uri "$uri"
+}
+
+while true; do
+    mapfile -d '' -t images < <(
+        find "$WALLPAPER_DIR" -type f \
+            \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \
+            -o -iname '*.webp' \) \
+            -print0 2>/dev/null |
+            sort -z
+    )
+
+    if ((${#images[@]} == 0)); then
+        sleep "$INTERVAL"
+        continue
+    fi
+
+    for image in "${images[@]}"; do
+        apply_image "$image" || true
+        sleep "$INTERVAL"
+    done
+done

@@ -31,6 +31,9 @@ fi
 log "Starting archRicePack chroot-safe preinstall for user: $TARGET_USER"
 log "Target home: $TARGET_HOME"
 
+log "Restoring the captured home directory before package or desktop changes."
+as_target_user bash "$REPO_ROOT/scripts/00-restore-home-directory.sh"
+
 install_pacman_direct() {
     local pkg="$1"
     [[ -z "$pkg" || "$pkg" =~ ^[[:space:]]*# ]] && return 0
@@ -102,22 +105,21 @@ fi
 
 log "Restoring user-side files that do not require a GNOME DBus session."
 
-install -d -o "$TARGET_USER" -g "$TARGET_USER" \
+install -d -o "$TARGET_USER" -g "$TARGET_GROUP" \
     "$TARGET_HOME/.config" \
     "$TARGET_HOME/.local/bin" \
     "$TARGET_HOME/.local/share/icons" \
     "$TARGET_HOME/.local/share/applications" \
     "$TARGET_HOME/.local/share/gnome-shell/extensions" \
-    "$TARGET_HOME/.local/share/nautilus-python/extensions" \
-    "$TARGET_HOME/.themes"
+    "$TARGET_HOME/.local/share/nautilus-python/extensions"
 
-copy_dir_root_to_user "$REPO_ROOT/configs/themes"                           "$TARGET_HOME/.themes"
-copy_dir_root_to_user "$REPO_ROOT/configs/gtk-3.0"                          "$TARGET_HOME/.config/gtk-3.0"
-copy_dir_root_to_user "$REPO_ROOT/configs/gtk-4.0"                          "$TARGET_HOME/.config/gtk-4.0"
-copy_dir_root_to_user "$REPO_ROOT/configs/fastfetch"                        "$TARGET_HOME/.config/fastfetch"
-copy_dir_root_to_user "$REPO_ROOT/configs/local-bin"                        "$TARGET_HOME/.local/bin"
-copy_dir_root_to_user "$REPO_ROOT/configs/nautilus-python"                  "$TARGET_HOME/.local/share/nautilus-python/extensions"
-copy_dir_root_to_user "$REPO_ROOT/configs/extensions"     "$TARGET_HOME/.local/share/gnome-shell/extensions"
+while IFS= read -r -d '' extension_source; do
+    [[ -f "$extension_source/metadata.json" ]] || continue
+    extension_uuid="$(basename -- "$extension_source")"
+    copy_dir_root_to_user \
+        "$extension_source" \
+        "$TARGET_HOME/.local/share/gnome-shell/extensions/$extension_uuid"
+done < <(find "$REPO_ROOT/configs/extensions" -mindepth 1 -maxdepth 1 -type d -print0)
 
 
 chmod +x "$TARGET_HOME/.local/bin/"* 2>/dev/null || true

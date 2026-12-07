@@ -1,0 +1,13 @@
+[Unit]
+Description=UbuntuRicePack wallpaper rotator
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/rice-wallpaper-rotator
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

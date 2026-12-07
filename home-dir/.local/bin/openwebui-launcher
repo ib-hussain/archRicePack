@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+url="http://127.0.0.1:3000"
+if command -v google-chrome-stable >/dev/null 2>&1; then
+    exec google-chrome-stable --app="$url" --class=OpenWebUI
+fi
+exec xdg-open "$url"

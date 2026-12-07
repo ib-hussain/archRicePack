@@ -1,0 +1,56 @@
+                                          ibrahim@ibLaptop
+
+                                          ┌────────────────────── Operating System ──────────────────────┐
+                                          󰨡 OS: ▸ Ubuntu 26.04 (Resolute Raccoon) x86_64
+                  -`                       Kernel:   ▸ Linux 7.0.0-44-generic
+                 .o+`                      Shell:  ▸ bash 5.3.9
+                `ooo/                      Terminal:  ▸ Ptyxis 50.1
+               `+oooo:                     Terminal Font:  ▸ Noto Sans Mono (12pt)
+              `+oooooo:                   󰌾 DM:  ▸ gdm-password 50.1 (Wayland)
+              -+oooooo+:                   DE:  ▸ GNOME 50.1
+            `/:-:++oooo+:                  WM:  ▸ Mutter (Wayland)
+           `/++++/+++++++:                󰃣 WM Theme:  ▸ MacTahoe-Dark-blue
+          `/++++++++++++++:                Packages:  ▸ 2204 (dpkg)
+         `/+++ooooooooooooo/`             ├────────────────────── Device ────────────────────────────────┤
+        ./ooosssso++osssssso+`            󰟀 Host:  ▸ HP Notebook
+       .oossssso-````/ossssss+`            BIOS:  ▸ F.34 (15.34)
+      -osssssso.      :ssssssso.           RAM Memory:  ▸ 3.85 GiB / 11.05 GiB (35%)
+     :osssssss/        osssso+++.         󰾴 Swap:  ▸ 0 B / 4.00 GiB (0%)
+    /ossssssss/        +ssssooo/-         󰍛 Processor:  ▸ Intel(R) Core(TM) i5-7200U (4) @ 3.10 GHz
+  `/ossssso+/:-        -:/+osssso+-       󰢮 Videocard:  ▸ Intel HD Graphics 620 @ 1.00 GHz [Integrated]
+ `+sso+:-`                 `.-/+oso:      │ Storage:   ▸ 48.15 GiB / 63.09 GiB (76%) - ext4
+`++:.                           `-/+/     │ Storage:   ▸ 657.12 GiB / 862.50 GiB (76%) - fuseblk
+.`                                 `/     │ Storage:   ▸ 210.83 GiB / 232.28 GiB (91%) - fuseblk
+                                          ├─────────────────────── Machine Information ──────────────────┤
+                                          󰁹 Battery:  ▸ 100% [AC Connected]
+                                           Uptime:  ▸ 6 mins
+                                           DateTime:  ▸ 2026-12-06 18:20:29
+                                           OS Time Life:  ▸ 103 days
+                                          󰇧 Locale:  ▸ en_US.UTF-8
+                                          └──────────────────────────────────────────────────────────────┘
+                                                                  ● ● ● ● ● ● ● ●
+
+ibrahim@ibLaptop{~/ubuntuRicePack}: # Full dconf backup (covers GNOME, Ubuntu, and all apps that use dconf)
+dconf dump / > ~/ubuntuRicePack/configs/dconf/dconf-full.ini
+
+ibrahim@ibLaptop{~/ubuntuRicePack}: # APT – only the packages you manually installed (not automatic dependencies)
+ibrahim@ibLaptop{~/ubuntuRicePack}: apt-mark showmanual > ~/ubuntuRicePack/configs/packages/apt-manual.txt
+
+WARNING: apt does not have a stable CLI interface. Use with caution in scripts.
+
+ibrahim@ibLaptop{~/ubuntuRicePack}:
+ibrahim@ibLaptop{~/ubuntuRicePack}: gsettings get org.gnome.shell favorite-apps > ~/ubuntuRicePack/configs/pinned-apps.txt
+ibrahim@ibLaptop{~/ubuntuRicePack}: ls /usr/share/applications/*.desktop ~/.local/share/applications/*.desktop 2>/dev/null \
+  > ~/ubuntuRicePack/configs/installed-desktop-files.txt
+ibrahim@ibLaptop{~/ubuntuRicePack}: code --list-extensions > ~/ubuntuRicePack/configs/vscode/vscode-extensions.txt
+ibrahim@ibLaptop{~/ubuntuRicePack}: systemctl --user list-unit-files --state=enabled > ~/ubuntuRicePack/configs/systemd-user/enabled-units.txt
+ibrahim@ibLaptop{~/ubuntuRicePack}: # List all installed extensions (IDs)
+gnome-extensions list > ~/ubuntuRicePack/configs/extensions/installed.txt
+
+# List only enabled extensions
+gnome-extensions list --enabled > ~/ubuntuRicePack/configs/extensions/enabled.txt
+
+# Detailed list with human‑readable names and metadata
+gnome-extensions list --details > ~/ubuntuRicePack/configs/extensions/details.txt
+ibrahim@ibLaptop{~/ubuntuRicePack}: cp -r ~/.local/share/gnome-shell/extensions ~/ubuntuRicePack/configs/extensions/extensions
+ibrahim@ibLaptop{~/ubuntuRicePack}:

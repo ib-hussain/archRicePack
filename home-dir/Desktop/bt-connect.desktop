@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Bluetooth Connect
+Comment=Connect to paired Bluetooth devices
+Exec=/home/ibrahim/Desktop/.bt-connect.sh
+Icon=bluetooth
+Terminal=true
+Type=Application
+Categories=Utility;
+StartupNotify=false

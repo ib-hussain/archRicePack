@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Name=Chrome - School
+Comment=Open Chrome - School
+Exec=/usr/bin/google-chrome-stable --profile-directory="Default" %U
+Icon=google-chrome
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+StartupNotify=true
+StartupWMClass=google-chrome

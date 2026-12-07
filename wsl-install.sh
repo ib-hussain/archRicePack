@@ -92,6 +92,11 @@ ${USER_NAME} ALL=(ALL:ALL) NOPASSWD: ALL
 EOF
 chmod 440 "/etc/sudoers.d/${USER_NAME}"
 
+# Restore the captured home tree before user-level package/configuration work.
+log "Restoring the captured Arch desktop home directory"
+su - "$USER_NAME" -c \
+    "RICE_TARGET_USER='$USER_NAME' bash '$REPO_ROOT/scripts/00-restore-home-directory.sh'"
+
 # ----------------------------------------------------------
 # pyenv + Python — built AS the target user, never as root
 # ----------------------------------------------------------

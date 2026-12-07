@@ -13,3 +13,8 @@ reqs.txt
 temp.*
 
 .bash_history
+.git-credential
+**/.git-credentials
+**/secrets.toml
+**/.env
+**/.env.local

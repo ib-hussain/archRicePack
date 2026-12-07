@@ -1,0 +1,4 @@
+run_root apt-mark hold snapd firefox >/dev/null
+             find "$destination" -maxdepth 1 -type f \
+find "$destination" -maxdepth 1 -type f
+IB Glass

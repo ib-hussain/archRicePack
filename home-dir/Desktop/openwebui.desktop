@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Open WebUI
+Comment=Local AI chat interface powered by Ollama
+Exec=/home/ibrahim/.local/bin/openwebui-launcher
+Icon=openwebui
+Terminal=false
+Categories=Development;Utility;Network;
+StartupNotify=true
