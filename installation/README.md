@@ -1,7 +1,18 @@
-## `installation/` Folder
+# Disk installation files
 
-- The file `linux-grubMaker-template.txt` is actually taken from the linux file `/etc/grub.d/10_linux` and is used to generate the GRUB configuration file. It contains the template for how GRUB should detect and configure Linux kernels on your system. You can customize this template if you have specific needs for your bootloader configuration. This file is also my prefferred GRUB configuration file, which I use to customize my bootloader settings.
-- The file `grubFile.txt` is a sample GRUB configuration file that can be generated using the `linux-grubMaker-template.txt`. It serves as an example of what your GRUB configuration might look like after running the GRUB update command. You can use this file to understand how GRUB entries are structured and to troubleshoot any boot issues you may encounter. This file is also my prefferred GRUB configuration file, which I use to customize my bootloader settings.
-- The file `fstab` is a sample fstab file that can be used to configure the mounting of filesystems on your system. It contains entries for various partitions and their mount points, along with options for how they should be mounted. You can use this file as a reference when setting up your own fstab configuration. This file is also my prefferred fstab configuration file, which I use to customize my system's filesystem mounting settings for my own machine.
-- The files `uefi-*.sh` are shell scripts that can be used to automate the process of setting up a UEFI bootloader on your system. These scripts can help you configure your system to boot in UEFI mode, which is required for modern systems. You can use these scripts as a starting point for your own UEFI bootloader setup. 
-- The files `bios-*.sh` are shell scripts that can be used to automate the process of setting up a BIOS bootloader on your system. These scripts can help you configure your system to boot in legacy BIOS mode, which is required for older systems. You can use these scripts as a starting point for your own BIOS bootloader setup.
+- `uefi-install.sh` is the destructive GPT/UEFI entry point.
+- `bios-install.sh` is the destructive DOS/MBR legacy-BIOS entry point.
+- `uefi-chroot.sh` and `bios-chroot.sh` select a boot mode and delegate to
+  `chroot-common.sh`.
+- `chroot-common.sh` configures locale, account, snapshot packages, GRUB, GDM,
+  and the one-time GNOME 48 X11 post-login stage.
+
+The two installers intentionally share one desktop pipeline. Do not add package
+or GNOME setup to only one boot mode.
+
+`grubFile.txt` and `linux-grubMaker-template.txt` are historical references;
+the active GRUB policy is generated idempotently by `chroot-common.sh` and the
+asset stage.
+
+See the repository `README.md` before running either installer. Both format
+partitions and therefore destroy data on the selected target.
