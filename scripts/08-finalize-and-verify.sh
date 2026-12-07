@@ -8,18 +8,9 @@ require_user_session
 
 log "Finalising installation."
 
-gtk-update-icon-cache -f -t "$HOME/.local/share/icons/Rice-Papirus" >/dev/null 2>&1 || true
-
-for uuid in \
-    "user-theme@gnome-shell-extensions.gcampax.github.com" \
-    "start-overlay-in-application-view@Hex_cz" \
-    "rice-top-bar@ib-hussain" \
-    "arch-style-dock@ib-hussain"
-do
-    if gnome-extensions list | grep -qx "$uuid"; then
-        gnome-extensions enable "$uuid" || true
-    fi
-done
+# Reconcile against the same inventories used by the installation stage. This
+# prevents the finaliser from reintroducing an outdated hard-coded subset.
+bash "$SCRIPT_DIR/04-setup-extensions.sh" --state-only
 
 nautilus -q >/dev/null 2>&1 || true
 

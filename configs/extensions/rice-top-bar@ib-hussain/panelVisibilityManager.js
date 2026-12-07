@@ -25,7 +25,6 @@ import Clutter from 'gi://Clutter';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Layout from 'resource:///org/gnome/shell/ui/layout.js';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
-import * as PointerWatcher from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
 const [major] = Config.PACKAGE_VERSION.split('.');
 const shellVersion = Number.parseInt(major);
 
@@ -76,7 +75,6 @@ export class PanelVisibilityManager {
             }
         ).bind(this);
 
-        this._pointerWatcher = PointerWatcher.getPointerWatcher();
         this._pointerListener = null;
 
         // Load settings
@@ -104,10 +102,7 @@ export class PanelVisibilityManager {
         let mouse = global.get_pointer();
         if(trigger == "mouse-left" && this._isHovering(...mouse)) return;
 
-        if(this._pointerListener) {
-            this._pointerWatcher._removeWatch(this._pointerListener);
-            this._pointerListener = null;
-        }
+        this._stopPointerWatch();
 
         if(this._animationActive) {
             PanelBox.remove_all_transitions();
@@ -173,9 +168,7 @@ export class PanelVisibilityManager {
                     {
                         // The cursor is still on the panel. Start watching the
                         // pointer so we know when it leaves the panel.
-                        this._pointerListener =
-                            this._pointerWatcher.addWatch
-                                (10, this._handlePointer.bind(this));
+                        this._startPointerWatch();
                     }
                 }
             });
@@ -187,6 +180,34 @@ export class PanelVisibilityManager {
                     y < this._staticBox.y2 &&
                     x >= this._staticBox.x1 &&
                     x < this._staticBox.x2 );
+    }
+
+    _startPointerWatch() {
+        if (this._pointerListener)
+            return;
+
+        // GNOME 51 removed ui/pointerWatcher.js. A small GLib source keeps
+        // identical leave detection without importing that private module and
+        // remains compatible with GNOME 45-50.
+        this._pointerListener = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            25,
+            () => {
+                if (!this._pointerListener)
+                    return GLib.SOURCE_REMOVE;
+                this._handlePointer(...global.get_pointer());
+                return this._pointerListener
+                    ? GLib.SOURCE_CONTINUE
+                    : GLib.SOURCE_REMOVE;
+            }
+        );
+    }
+
+    _stopPointerWatch() {
+        if (!this._pointerListener)
+            return;
+        GLib.source_remove(this._pointerListener);
+        this._pointerListener = null;
     }
 
     _handlePointer(x, y) {
@@ -277,10 +298,7 @@ export class PanelVisibilityManager {
     }
 
     _disablePressureBarrier() {
-        if(this._pointerListener) {
-            this._pointerWatcher._removeWatch(this._pointerListener);
-            this._pointerListener = null;
-        }
+        this._stopPointerWatch();
 
         if(this._panelBarrier && this._panelPressure) {
             this._panelPressure.removeBarrier(this._panelBarrier);

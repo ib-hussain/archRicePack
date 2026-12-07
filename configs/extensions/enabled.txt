@@ -1,6 +1,8 @@
-arch-style-dock@ib-hussain
 rice-top-bar@ib-hussain
 start-overlay-in-application-view@Hex_cz
+arch-style-dock@ib-hussain
+ding@rastersoft.com
+appindicatorsupport@rgcjonas.gmail.com
 launch-new-instance@gnome-shell-extensions.gcampax.github.com
 places-menu@gnome-shell-extensions.gcampax.github.com
 system-monitor@gnome-shell-extensions.gcampax.github.com

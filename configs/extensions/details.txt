@@ -1,0 +1,27 @@
+# Arch adaptation of the Ubuntu reference extension inventory.
+# installed.txt and enabled.txt are authoritative; this file documents sources.
+
+rice-top-bar@ib-hussain	repository	enabled
+start-overlay-in-application-view@Hex_cz	repository	enabled
+arch-style-dock@ib-hussain	repository	enabled
+ding@rastersoft.com	gnome-shell-extension-desktop-icons-ng	enabled
+appindicatorsupport@rgcjonas.gmail.com	gnome-shell-extension-appindicator	enabled
+apps-menu@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	disabled
+launch-new-instance@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	enabled
+places-menu@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	enabled
+window-list@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	disabled
+auto-move-windows@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	disabled
+drive-menu@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	disabled
+light-style@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	disabled
+native-window-placement@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	disabled
+screenshot-window-sizer@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	disabled
+status-icons@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	disabled
+system-monitor@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	enabled
+user-theme@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	enabled
+windowsNavigator@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	disabled
+workspace-indicator@gnome-shell-extensions.gcampax.github.com	gnome-shell-extensions	disabled
+
+# Ubuntu-only substitutions/exclusions:
+# - ubuntu-appindicators@ubuntu.com -> appindicatorsupport@rgcjonas.gmail.com
+# - web-search-provider@ubuntu.com has no supported Arch package and is omitted.
+# - Snap prompting/search, Ubuntu Tiling Assistant, and Ubuntu Dock are omitted.
