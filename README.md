@@ -260,10 +260,13 @@ The chroot scripts clone archRicePack into the target user home and run the rice
 - `power-profiles-daemon` (via `cpupower` in package list)
 - UPower
 - GRUB background support
-- GDM login background support (Xorg session; Wayland disabled in GDM)
+- GDM login background support and an Xorg-backed GDM greeter
+- explicit detection/reporting when current GNOME packages do not provide a
+  dedicated GNOME-on-Xorg desktop session
 - Docker support for Open WebUI
 - optional Ollama local model support
-- pacman `IgnorePkg` pinning for critical GNOME/kernel packages (`scripts/14-system-stability.sh`)
+- normal Arch full-upgrade compatibility without pinning GNOME, kernel, or
+  graphics packages
 
 ---
 
@@ -315,6 +318,7 @@ archRicePack/
     ├── 03-setup-terminal.sh
     ├── 04-setup-extensions.sh
     ├── 05-apply-gnome-settings.sh
+    ├── 06-configure-gnome-x11.sh
     ├── 07-setup-assets-grub-gdm-wallpaper.sh
     ├── 08-finalize-and-verify.sh
     ├── 09-setup-vscode.sh
@@ -339,6 +343,7 @@ archRicePack/
 | `scripts/03-setup-terminal.sh` | Sets up Fastfetch, terminal aliases, modern CLI tooling. |
 | `scripts/04-setup-extensions.sh` | Restores and enables GNOME Shell extensions. |
 | `scripts/05-apply-gnome-settings.sh` | Loads split `configs/dconf/*.ini` files, then applies keybindings, GNOME settings, dock settings, favourite apps. |
+| `scripts/06-configure-gnome-x11.sh` | Installs Xorg compatibility, configures GDM's Xorg backend, and reports whether a GNOME Xorg desktop session exists. |
 | `scripts/07-setup-assets-grub-gdm-wallpaper.sh` | Applies GRUB background, GDM background, wallpaper rotation. |
 | `scripts/08-finalize-and-verify.sh` | Reloads extensions and prints a verification report. |
 | `scripts/09-setup-vscode.sh` | Installs VS Code from AUR, restores VS Code settings/extensions, and sets up Nautilus “Open with Code”. |
@@ -616,9 +621,14 @@ Normal mode (`./install-rice.sh`) also runs `14-system-stability.sh` after the d
 
 `scripts/14-system-stability.sh` is intended for a logged-in GNOME session after the rice is applied. It:
 
-- sets `IgnorePkg` in `/etc/pacman.conf` for critical GNOME, kernel, firmware, and graphics packages
 - installs `gnome-keyring`, `evolution-data-server`, `at-spi2-core`, `xdg-desktop-portal`, and `xdg-desktop-portal-gnome`
-- writes `/etc/gdm/custom.conf` with `WaylandEnable=false` for a stable Xorg GDM session
+- configures the GDM greeter's Xorg backend without replacing unrelated GDM settings
+- deliberately leaves normal Arch package upgrades enabled
+
+Current Arch GNOME packages are Wayland-only and do not ship a GNOME Xorg
+desktop-session file. `WaylandEnable=false` affects GDM; it does not restore the
+removed GNOME Shell X11 backend. See `scripts/x11-gnome-install.md` for the
+exact limitation and verification commands.
 
 Run manually after updates if needed:
 

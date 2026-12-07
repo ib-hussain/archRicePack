@@ -89,6 +89,7 @@ copy_file_root_to_user() {
 
 log "Installing official repository packages."
 install_package_file_direct "$REPO_ROOT/packages/rice-pacman-core.txt"
+bash "$REPO_ROOT/scripts/06-configure-gnome-x11.sh" --configure-only
 
 log "Installing AUR packages as $TARGET_USER."
 if [[ -f "$REPO_ROOT/packages/rice-aur-core.txt" ]]; then

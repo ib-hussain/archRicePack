@@ -1,68 +1,106 @@
-To get GNOME running on X11 in your manual Arch Linux install, you'll need to install the Xorg display server, the GNOME desktop, and its display manager (GDM). Then, you'll configure GDM to default to an X11 session.
+# GNOME and X11 status on Arch Linux
 
-Here is the step-by-step process with commands and explanations.
+## Important upstream limitation
 
-### ⚙️ Step 1: Update Your System
-Before installing any new software, it's crucial to update your package database and system.
+Current Arch Linux ships GNOME 51. Its `gnome-session` package provides the
+GNOME Wayland session, but no `gnome-xorg.desktop` session. GNOME disabled the
+dedicated X11 session by default in GNOME 49 and later removed it from the
+normal distribution path.
+
+Consequently, these are two different configurations:
+
+1. `WaylandEnable=false` in `/etc/gdm/custom.conf` makes the **GDM login
+   greeter** use its Xorg backend.
+2. A **GNOME Shell desktop on Xorg** additionally requires a GNOME Xorg session
+   supplied by GNOME Shell, Mutter, GDM and gnome-session. Current Arch packages
+   do not supply that session.
+
+archRicePack will never claim that a Wayland desktop is X11. The X11 stage
+installs Xorg compatibility, configures GDM, and writes a report showing whether
+a real GNOME Xorg desktop session is available.
+
+## Supported configuration performed by this repository
+
+Run:
+
 ```bash
-sudo pacman -Syu
+bash scripts/06-configure-gnome-x11.sh
 ```
 
+It installs:
 
-### 🖥️ Step 2: Install Xorg and Drivers
-Xorg is the foundational X11 display server that manages graphical output, keyboard, and mouse input.
-```bash
-sudo pacman -S xorg xorg-server xorg-apps xf86-input-libinput
-sudo pacman -S xf86-video-intel
+```text
+xorg-server
+xorg-xauth
+xorg-xinit
+xorg-xrandr
+xf86-input-libinput
 ```
 
-- **AMD:** `sudo pacman -S xf86-video-amdgpu`
-- **NVIDIA (Open Source):** `sudo pacman -S xf86-video-nouveau`
-- **NVIDIA (Proprietary):** `sudo pacman -S nvidia nvidia-utils`
+It then safely ensures this setting exists under `[daemon]` without replacing
+the rest of `/etc/gdm/custom.conf`:
 
-### 🧩 Step 3: Install GNOME
-Now, install the GNOME desktop environment. The `gnome` package group includes the core desktop, GNOME Shell, and a set of standard applications.
-```bash
-sudo pacman -S gnome
-sudo pacman -S gnome-shell gnome-control-center gnome-terminal nautilus
-```
-This gives you the desktop shell, settings, terminal, and file manager, allowing you to add other applications later.
-
-### 🔧 Step 4: Configure GDM to Default to X11
-GNOME uses the GNOME Display Manager (GDM) for its graphical login screen. By default, GDM will likely start a Wayland session, but you can configure it to default to X11 instead.
-
-First, install GDM if it wasn't included in your GNOME installation:
-```bash
-sudo pacman -S gdm
-```
-
-Next, edit the GDM configuration file to disable Wayland and force the X11 backend:
-```bash
-sudo nano /etc/gdm/custom.conf
-```
-In this file, find the line that says `#WaylandEnable=false` and **uncomment it** by removing the `#`. If the line is not there then add it under the `[daemon]` section. It should look like this:
 ```ini
 [daemon]
 WaylandEnable=false
 ```
-This setting tells GDM to use the Xorg backend by default.
 
-### 🚀 Step 5: Enable and Start GDM
-Now, enable the GDM service so it starts automatically on boot, and then start it immediately.
-```bash
-sudo systemctl enable gdm.service
-sudo systemctl start gdm.service
+It also checks these session definitions:
+
+```text
+/usr/share/xsessions/gnome-xorg.desktop
+/usr/share/xsessions/gnome.desktop
 ```
-- `enable`: Configures the system to launch GDM at boot.
-- `start`: Launches GDM right away without requiring a reboot.
 
-You should now be greeted by the GDM login screen. If you click on your username, you should see a gear icon or a session menu that allows you to confirm you are using "GNOME on Xorg" or a similar X11 session option.
+Use strict verification when a real GNOME Xorg desktop is mandatory:
 
-### 💡 Alternative: Starting GNOME on X11 Manually
-If you prefer not to use a display manager (GDM), you can start GNOME on X11 manually from the console using `startx`. To do this, create or edit your `~/.xinitrc` file and add the following lines:
 ```bash
-export XDG_SESSION_TYPE=x11
-export GDK_BACKEND=x11
-exec gnome-session
+bash scripts/06-configure-gnome-x11.sh --strict
 ```
-After saving the file, you can launch the graphical session by simply typing `startx`.
+
+Strict mode fails when the installed GNOME packages are Wayland-only.
+
+## Graphics drivers
+
+The generic modesetting driver supplied by `xorg-server` is the preferred
+default for most modern Intel and AMD systems. Do not install a legacy DDX
+driver merely because of the GPU vendor.
+
+Install a hardware-specific driver only when the machine requires it:
+
+```bash
+# AMD legacy/special-case DDX
+sudo pacman -S xf86-video-amdgpu
+
+# NVIDIA open-source driver
+sudo pacman -S xf86-video-nouveau
+
+# NVIDIA proprietary driver (select the package matching the kernel)
+sudo pacman -S nvidia-utils
+```
+
+## Verifying the running session
+
+After logging in, run:
+
+```bash
+printf '%s\n' "$XDG_SESSION_TYPE"
+loginctl show-session "$XDG_SESSION_ID" -p Type
+```
+
+A real X11 desktop reports `x11`. `xwayland` processes inside a Wayland GNOME
+session do not make the desktop an X11 session.
+
+## Why the repository does not downgrade GNOME automatically
+
+Downgrading GNOME 51 to archived GNOME 48 packages would require downgrading a
+large, tightly coupled dependency set and withholding normal Arch upgrades. It
+would create an unsupported and increasingly insecure partial-upgrade system.
+That operation is intentionally not automated.
+
+References:
+
+- <https://release.gnome.org/49/developers/>
+- <https://wiki.archlinux.org/title/GDM#Use_Xorg_backend>
+- <https://wiki.archlinux.org/title/Xorg>
+- <https://archlinux.org/packages/extra/x86_64/gnome-session/files/>

@@ -170,10 +170,14 @@ wget
 wmctrl
 xcape
 xclip
+xf86-input-libinput
 xdg-desktop-portal-gnome
 xdg-user-dirs
 xdg-user-dirs-gtk
 xdotool
+xorg-server
+xorg-xauth
+xorg-xinit
 xorg-xrandr
 xorg-xwayland
 zenity

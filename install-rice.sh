@@ -84,6 +84,7 @@ case "$MODE" in
         require_user_session
         STEPS=(
             "01-install-packages.sh"
+            "06-configure-gnome-x11.sh"
             "02-restore-themes-and-configs.sh"
             "03-setup-terminal.sh"
             "04-setup-extensions.sh"
