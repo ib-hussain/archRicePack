@@ -161,8 +161,14 @@ require_user_session() {
     have_user_session || fail "GNOME session variables are missing. Log into GNOME and run from a terminal."
 }
 
-require_gnome_session() {
+require_x11_session() {
     require_user_session
+    [[ "${XDG_SESSION_TYPE:-}" == "x11" ]] ||
+        fail "A GNOME X11 session is required; current session type is '${XDG_SESSION_TYPE:-unknown}'."
+}
+
+require_gnome_session() {
+    require_x11_session
     command -v gsettings >/dev/null 2>&1 ||
         fail "gsettings is unavailable. Run the package stage first."
     command -v gnome-extensions >/dev/null 2>&1 ||

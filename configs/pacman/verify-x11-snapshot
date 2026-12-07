@@ -1,0 +1,57 @@
+#!/bin/sh
+# Abort package transactions if the GNOME 48 desktop is about to be mixed with
+# repositories from another Arch Linux date.
+
+set -eu
+
+expected='https://archive.archlinux.org/repos/2025/09/21'
+
+# The repository's reconciliation script validates its bootstrap config before
+# asking pacman for a complete -Syyuu. This process-scoped marker lets that one
+# controlled repair proceed even if /etc/pacman.conf itself is what needs repair.
+if [ "${ARCH_RICE_FULL_SNAPSHOT_RECONCILE:-}" = '2025-09-21' ]; then
+    exit 0
+fi
+
+for repository in core extra multilib; do
+    servers="$(pacman-conf -r "$repository" Server 2>/dev/null || true)"
+    [ -n "$servers" ] || {
+        printf 'archRicePack: %s has no configured package server.\n' "$repository" >&2
+        exit 1
+    }
+    while IFS= read -r server; do
+        case "$server" in
+            "$expected/$repository/os/"*) ;;
+            *)
+                printf '%s\n' \
+                    "archRicePack: $repository contains a server outside the 2025/09/21 snapshot." \
+                    "Refusing an unsupported partial upgrade of the GNOME 48/X11 system." >&2
+                exit 1
+                ;;
+        esac
+    done <<EOF
+$servers
+EOF
+done
+
+pacman-conf IgnoreGroup 2>/dev/null | tr ' ' '\n' | grep -Fqx gnome || {
+    printf 'archRicePack: the GNOME package-group upgrade guard is missing.\n' >&2
+    exit 1
+}
+pacman-conf IgnorePkg 2>/dev/null | tr ' ' '\n' | grep -Fqx gnome-shell || {
+    printf 'archRicePack: the GNOME Shell package upgrade guard is missing.\n' >&2
+    exit 1
+}
+
+if pacman -Q gnome-shell >/dev/null 2>&1; then
+    version="$(pacman -Q gnome-shell | awk '{print $2}')"
+    case "${version#*:}" in
+        48.*) ;;
+        *)
+            printf 'archRicePack: expected GNOME Shell 48, found %s.\n' "$version" >&2
+            exit 1
+            ;;
+    esac
+fi
+
+exit 0

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Install the Xorg compatibility stack and configure GDM's display-server
-# backend. A dedicated GNOME-on-Xorg desktop is enabled only when the installed
-# GNOME packages actually provide one.
+# Install and verify the GNOME 48 Xorg session. Wayland is deliberately
+# disabled for both GDM and the user desktop in this repository.
 
 set -Eeuo pipefail
 IFS=$'\n\t'
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=00-common.sh
 source "$SCRIPT_DIR/00-common.sh"
 
 INSTALL_PACKAGES=1
-STRICT_X11="${RICE_REQUIRE_GNOME_X11:-0}"
+readonly EXPECTED_GNOME_MAJOR="48"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -19,19 +19,16 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --strict)
-            STRICT_X11=1
+            # Retained as a compatibility option. Verification is always strict.
             shift
             ;;
         --help|-h)
             cat <<'USAGE'
-Usage: 06-configure-gnome-x11.sh [--configure-only] [--strict]
+Usage: 06-configure-gnome-x11.sh [--configure-only]
 
-Installs Arch's Xorg compatibility packages, sets WaylandEnable=false for the
-GDM greeter, and reports whether the installed GNOME packages provide a real
-GNOME-on-Xorg desktop session.
-
-Current upstream GNOME/Arch packages may be Wayland-only. --strict makes a
-missing GNOME Xorg session fatal instead of reporting it as a limitation.
+Installs the Xorg packages, disables Wayland in GDM, and strictly verifies the
+GNOME 48 Xorg session supplied by the pinned Arch snapshot. A missing Xorg
+session or any other GNOME major version is always fatal.
 USAGE
             exit 0
             ;;
@@ -41,6 +38,15 @@ USAGE
     esac
 done
 
+gnome_major() {
+    local version=""
+
+    version="$(pacman -Q gnome-shell 2>/dev/null | awk '{print $2}')" ||
+        fail "GNOME Shell is not installed. Run the package stage first."
+    version="${version#*:}"
+    printf '%s\n' "${version%%.*}"
+}
+
 if [[ "$INSTALL_PACKAGES" == "1" ]]; then
     for package_name in \
         xorg-server \
@@ -49,9 +55,15 @@ if [[ "$INSTALL_PACKAGES" == "1" ]]; then
         xorg-xrandr \
         xf86-input-libinput
     do
-        install_pacman_package "$package_name"
+        install_pacman_package "$package_name" ||
+            fail "Could not install X11 package: $package_name"
+        pacman -Q "$package_name" >/dev/null 2>&1 ||
+            fail "Required X11 package is not installed: $package_name"
     done
 fi
+
+[[ "$(gnome_major)" == "$EXPECTED_GNOME_MAJOR" ]] ||
+    fail "This repository requires GNOME $EXPECTED_GNOME_MAJOR for the dedicated X11 session."
 
 run_root python3 - /etc/gdm/custom.conf <<'PY'
 from pathlib import Path
@@ -74,7 +86,8 @@ for line in lines:
         daemon_seen = daemon_seen or in_daemon
         output.append(line)
         continue
-    if in_daemon and stripped.lstrip("#").split("=", 1)[0].strip().lower() == "waylandenable":
+    key = stripped.lstrip("#").split("=", 1)[0].strip().lower()
+    if in_daemon and key == "waylandenable":
         if not setting_written:
             output.append("WaylandEnable=false")
             setting_written = True
@@ -97,10 +110,6 @@ if command -v systemctl >/dev/null 2>&1; then
         warn "Could not enable gdm.service in the current environment."
 fi
 
-REPORT_DIR="$STATE_DIR/reports"
-REPORT_FILE="$REPORT_DIR/x11-$RUN_ID.txt"
-mkdir -p -- "$REPORT_DIR"
-
 GNOME_XORG_SESSION=""
 for candidate in \
     /usr/share/xsessions/gnome-xorg.desktop \
@@ -112,24 +121,27 @@ do
     fi
 done
 
+[[ -n "$GNOME_XORG_SESSION" ]] ||
+    fail "GNOME $EXPECTED_GNOME_MAJOR is installed but its Xorg session definition is missing."
+
+REPORT_DIR="$STATE_DIR/reports"
+REPORT_FILE="$REPORT_DIR/x11-$RUN_ID.txt"
+mkdir -p -- "$REPORT_DIR"
+
 {
-    printf 'gdm_backend=xorg\n'
+    printf 'required_gnome_major=%s\n' "$EXPECTED_GNOME_MAJOR"
+    printf 'installed_gnome_shell=%s\n' "$(pacman -Q gnome-shell | awk '{print $2}')"
+    printf 'installed_mutter=%s\n' "$(pacman -Q mutter | awk '{print $2}')"
+    printf 'installed_gdm=%s\n' "$(pacman -Q gdm | awk '{print $2}')"
+    printf 'gdm_wayland_enabled=false\n'
     printf 'xorg_server=%s\n' "$(command -v Xorg 2>/dev/null || printf unavailable)"
-    printf 'gnome_xorg_session=%s\n' "${GNOME_XORG_SESSION:-unavailable}"
+    printf 'gnome_xorg_session=%s\n' "$GNOME_XORG_SESSION"
     printf 'current_session_type=%s\n' "${XDG_SESSION_TYPE:-not-running}"
 } >"$REPORT_FILE"
 
-if [[ -z "$GNOME_XORG_SESSION" ]]; then
-    warn "The installed GNOME packages do not provide a GNOME-on-Xorg session."
-    warn "GDM's greeter is configured for Xorg, but the GNOME desktop remains Wayland-only."
-    warn "Report: $REPORT_FILE"
-    [[ "$STRICT_X11" == "0" ]] ||
-        fail "A real GNOME Xorg session was required but is unavailable."
-else
-    log "GNOME Xorg session found: $GNOME_XORG_SESSION"
-    if [[ -n "${XDG_SESSION_TYPE:-}" && "$XDG_SESSION_TYPE" != "x11" ]]; then
-        warn "Log out and select the GNOME Xorg session before running desktop stages."
-    fi
+log "Verified GNOME $EXPECTED_GNOME_MAJOR Xorg session: $GNOME_XORG_SESSION"
+if [[ -n "${XDG_SESSION_TYPE:-}" && "$XDG_SESSION_TYPE" != "x11" && "$XDG_SESSION_TYPE" != "tty" ]]; then
+    fail "The current desktop is ${XDG_SESSION_TYPE}; log out and select GNOME on Xorg."
 fi
 
-log "GDM/Xorg compatibility configuration complete. Report: $REPORT_FILE"
+log "GNOME X11 configuration complete. Report: $REPORT_FILE"

@@ -34,33 +34,8 @@ log "Target home: $TARGET_HOME"
 log "Restoring the captured home directory before package or desktop changes."
 as_target_user bash "$REPO_ROOT/scripts/00-restore-home-directory.sh"
 
-install_pacman_direct() {
-    local pkg="$1"
-    [[ -z "$pkg" || "$pkg" =~ ^[[:space:]]*# ]] && return 0
-    pacman -S --needed --noconfirm "$pkg" || warn "pacman failed for package: $pkg"
-}
-
-install_package_file_direct() {
-    local file="$1"
-    [[ -f "$file" ]] || return 0
-
-    while IFS= read -r pkg; do
-        [[ -z "$pkg" || "$pkg" =~ ^[[:space:]]*# ]] && continue
-        install_pacman_direct "$pkg"
-    done < "$file"
-}
-
-run_as_user() {
-    local command="$1"
-    su - "$TARGET_USER" -c "$command"
-}
-
-install_aur_package_for_target_user() {
-    local pkg="$1"
-    [[ -z "$pkg" || "$pkg" =~ ^[[:space:]]*# ]] && return 0
-
-    install_aur_package "$pkg"
-}
+log "Reconciling the complete base system to the GNOME 48/X11 Arch snapshot."
+bash "$REPO_ROOT/scripts/01-pin-gnome-x11.sh" --reconcile
 
 copy_dir_root_to_user() {
     local src="$1"
@@ -90,18 +65,9 @@ copy_file_root_to_user() {
     fi
 }
 
-log "Installing official repository packages."
-install_package_file_direct "$REPO_ROOT/packages/rice-pacman-core.txt"
+log "Installing the verified official and AUR desktop package inventories."
+as_target_user bash "$REPO_ROOT/scripts/01-install-packages.sh" --mode desktop
 bash "$REPO_ROOT/scripts/06-configure-gnome-x11.sh" --configure-only
-
-log "Installing AUR packages as $TARGET_USER."
-if [[ -f "$REPO_ROOT/packages/rice-aur-core.txt" ]]; then
-    ensure_yay || warn "yay bootstrap failed; AUR packages will be skipped."
-    while IFS= read -r pkg; do
-        [[ -z "$pkg" || "$pkg" =~ ^[[:space:]]*# ]] && continue
-        install_aur_package_for_target_user "$pkg"
-    done < "$REPO_ROOT/packages/rice-aur-core.txt"
-fi
 
 log "Restoring user-side files that do not require a GNOME DBus session."
 
@@ -125,55 +91,14 @@ done < <(find "$REPO_ROOT/configs/extensions" -mindepth 1 -maxdepth 1 -type d -p
 chmod +x "$TARGET_HOME/.local/bin/"* 2>/dev/null || true
 
 # everything under this is done
-log "Installing GRUB/GDM assets that can be applied in chroot."
-
-if [[ -f "$REPO_ROOT/assets/bg.png" ]]; then
-    mkdir -p /boot/grub
-    cp "$REPO_ROOT/assets/bg.png" /boot/grub/bg.png
-    chmod 644 /boot/grub/bg.png
-    # if [[ -f /etc/default/grub ]]; then
-    #     if grep -q '^#\?GRUB_BACKGROUND=' /etc/default/grub; then
-    #         sed -i 's|^#\?GRUB_BACKGROUND=.*|GRUB_BACKGROUND="/boot/grub/bg.png"|' /etc/default/grub
-    #     else
-    #         echo 'GRUB_BACKGROUND="/boot/grub/bg.png"' >> /etc/default/grub
-    #     fi
-    #     grub-mkconfig -o /boot/grub/grub.cfg || warn "grub-mkconfig failed."
-    # fi
-    grub-mkconfig -o /boot/grub/grub.cfg || warn "grub-mkconfig failed."
-fi
-
-if [[ -f "$REPO_ROOT/assets/ib.png" ]]; then
-    mkdir -p /usr/share/backgrounds/rice /etc/dconf/db/gdm.d
-    cp "$REPO_ROOT/assets/ib.png" /usr/share/backgrounds/rice/ib.png
-    chmod 644 /usr/share/backgrounds/rice/ib.png
-
-    cat > /etc/dconf/db/gdm.d/90-rice-login-background <<'GDMBG'
-[org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/rice/ib.png'
-picture-uri-dark='file:///usr/share/backgrounds/rice/ib.png'
-picture-options='zoom'
-
-[org/gnome/login-screen]
-logo='file:///usr/share/backgrounds/rice/ib.png'
-GDMBG
-
-    dconf update || warn "dconf update failed for GDM."
-fi
-
 log "Enabling system services for first boot."
 systemctl enable NetworkManager.service || true
 systemctl enable gdm.service || true
-systemctl enable docker.service || true
-systemctl enable ollama.service || true
 systemctl set-default graphical.target || true
-
-if getent group docker >/dev/null 2>&1; then
-    usermod -aG docker "$TARGET_USER" || true
-fi
 
 log "Creating first-login user-session autostart."
 
-install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart" "$TARGET_HOME/.local/bin"
+install -d -o "$TARGET_USER" -g "$TARGET_GROUP" "$TARGET_HOME/.config/autostart" "$TARGET_HOME/.local/bin"
 
 cat > "$TARGET_HOME/.local/bin/arch-rice-postlogin-runner" <<'RUNNER'
 #!/usr/bin/env bash

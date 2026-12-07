@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Power Mode Switcher
+Comment=Switch between Ibrahim's power profiles
+Exec=ib-power-menu-launcher
+Icon=preferences-system-power
+Terminal=false
+Categories=Settings;
+StartupNotify=false

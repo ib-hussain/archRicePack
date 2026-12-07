@@ -2,8 +2,8 @@
 Type=Application
 Name=Power Mode Switcher
 Comment=Switch between power profiles
-Exec=ptyxis -- bash --norc -c "/home/ibrahim/.local/bin/ib-power-menu-launcher"
+Exec=ib-power-menu-launcher
 Icon=preferences-system-power
-Terminal=true
-Categories=Settings;System;
+Terminal=false
+Categories=Settings;
 StartupNotify=false

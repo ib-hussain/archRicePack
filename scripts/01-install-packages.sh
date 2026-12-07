@@ -1,23 +1,127 @@
 #!/usr/bin/env bash
+# Install the curated official and AUR package inventories without duplicates
+# or root-owned AUR builds.
+
 set -Eeuo pipefail
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+IFS=$'\n\t'
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=00-common.sh
 source "$SCRIPT_DIR/00-common.sh"
 
-reexec_as_target_user_if_root "$0" "$@"
+INSTALL_MODE="${RICE_INSTALL_MODE:-auto}"
+
+usage() {
+    cat <<'USAGE'
+Usage: 01-install-packages.sh [--mode auto|desktop|wsl]
+
+Desktop mode uses packages/rice-pacman-core.txt and requires the GNOME 48/X11
+snapshot policy. WSL mode uses only packages/wsl-pacman.txt and never installs
+desktop, kernel, bootloader, display-server, or AUR packages.
+USAGE
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --mode)
+            INSTALL_MODE="${2:?Missing value for --mode}"
+            shift 2
+            ;;
+        --help|-h)
+            usage
+            exit 0
+            ;;
+        *)
+            fail "Unknown package-stage option: $1"
+            ;;
+    esac
+done
+
+case "$INSTALL_MODE" in
+    auto) is_wsl && INSTALL_MODE="wsl" || INSTALL_MODE="desktop" ;;
+    normal|dual-boot) INSTALL_MODE="desktop" ;;
+    desktop|wsl) ;;
+    *) fail "Unsupported package mode: $INSTALL_MODE" ;;
+esac
+
+reexec_as_target_user_if_root "$0" --mode "$INSTALL_MODE"
 require_normal_user
+require_arch
 
-mkdir -p "$TARGET_HOME/nano-backups"
+read_package_file() {
+    local source_file="$1"
+    local destination_name="$2"
+    local -n destination="$destination_name"
+    local raw=""
+    local package_name=""
+    local -A seen=()
 
-log "Installing pacman packages."
+    [[ -f "$source_file" ]] || fail "Package inventory is missing: $source_file"
+    destination=()
+    while IFS= read -r raw || [[ -n "$raw" ]]; do
+        raw="${raw%%#*}"
+        package_name="${raw#"${raw%%[![:space:]]*}"}"
+        package_name="${package_name%"${package_name##*[![:space:]]}"}"
+        [[ -n "$package_name" ]] || continue
+        [[ "$package_name" =~ ^[a-zA-Z0-9@._+-]+$ ]] ||
+            fail "Invalid package name in $source_file: $package_name"
+        [[ -z "${seen[$package_name]:-}" ]] ||
+            fail "Duplicate package in $source_file: $package_name"
+        seen["$package_name"]=1
+        destination+=("$package_name")
+    done <"$source_file"
 
-while IFS= read -r pkg; do
-    [[ -z "$pkg" || "$pkg" =~ ^[[:space:]]*# ]] && continue
-    install_pacman_package "$pkg"
-done < "$REPO_ROOT/packages/rice-pacman-core.txt"
+    ((${#destination[@]} > 0)) || fail "Package inventory is empty: $source_file"
+}
 
-log "Installing AUR packages."
+install_official_packages() {
+    local source_file="$1"
+    local -a packages=()
+    local package_name=""
+    local -a missing=()
 
-while IFS= read -r pkg; do
-    [[ -z "$pkg" || "$pkg" =~ ^[[:space:]]*# ]] && continue
-    install_aur_package "$pkg"
-done < "$REPO_ROOT/packages/rice-aur-core.txt"
+    read_package_file "$source_file" packages
+    log "Installing ${#packages[@]} official packages for $INSTALL_MODE mode."
+    run_root pacman -S --needed --noconfirm "${packages[@]}"
+
+    for package_name in "${packages[@]}"; do
+        pacman -Q "$package_name" >/dev/null 2>&1 || missing+=("$package_name")
+    done
+    ((${#missing[@]} == 0)) ||
+        fail "Official package verification failed: ${missing[*]}"
+}
+
+install_aur_packages() {
+    local source_file="$REPO_ROOT/packages/rice-aur-core.txt"
+    local -a packages=()
+    local package_name=""
+    local failures=0
+
+    read_package_file "$source_file" packages
+    log "Installing ${#packages[@]} AUR packages as $TARGET_USER."
+    if ! ensure_yay; then
+        warn "yay bootstrap failed; skipping the optional AUR inventory without affecting official packages."
+        return 0
+    fi
+
+    for package_name in "${packages[@]}"; do
+        if ! STRICT_AUR=1 install_aur_package "$package_name"; then
+            warn "AUR package failed: $package_name"
+            failures=$((failures + 1))
+        fi
+    done
+    ((failures == 0)) || warn "$failures AUR package(s) could not be installed."
+}
+
+mkdir -p -- "$TARGET_HOME/nano-backups"
+
+if [[ "$INSTALL_MODE" == "desktop" ]]; then
+    bash "$SCRIPT_DIR/01-pin-gnome-x11.sh" --verify-only
+    install_official_packages "$REPO_ROOT/packages/rice-pacman-core.txt"
+    install_aur_packages
+else
+    is_wsl || fail "WSL package mode was requested outside WSL."
+    install_official_packages "$REPO_ROOT/packages/wsl-pacman.txt"
+fi
+
+log "Package installation complete ($INSTALL_MODE mode)."

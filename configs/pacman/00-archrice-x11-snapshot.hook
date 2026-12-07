@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Downgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Verifying the archRicePack GNOME 48/X11 repository snapshot
+When = PreTransaction
+Exec = /usr/local/lib/archRicePack/verify-x11-snapshot
+AbortOnFail

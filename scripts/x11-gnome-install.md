@@ -1,106 +1,98 @@
-# GNOME and X11 status on Arch Linux
+# GNOME 48 on X11 policy
 
-## Important upstream limitation
+archRicePack deliberately targets a native GNOME-on-Xorg desktop. It does not
+use a Wayland GNOME session with Xwayland applications and does not describe an
+Xorg-backed GDM greeter as an X11 desktop.
 
-Current Arch Linux ships GNOME 51. Its `gnome-session` package provides the
-GNOME Wayland session, but no `gnome-xorg.desktop` session. GNOME disabled the
-dedicated X11 session by default in GNOME 49 and later removed it from the
-normal distribution path.
+## Why GNOME 48
 
-Consequently, these are two different configurations:
+GNOME 49 disabled the dedicated X11 session by default in GDM, GNOME Session,
+Mutter and GNOME Shell. GNOME 48 is therefore the newest normal GNOME release
+that satisfies this repository's X11 requirement.
 
-1. `WaylandEnable=false` in `/etc/gdm/custom.conf` makes the **GDM login
-   greeter** use its Xorg backend.
-2. A **GNOME Shell desktop on Xorg** additionally requires a GNOME Xorg session
-   supplied by GNOME Shell, Mutter, GDM and gnome-session. Current Arch packages
-   do not supply that session.
+Arch moved from GNOME Shell 48.5 to 49.0 on 22 September 2025. The repository
+uses the complete Arch Linux Archive snapshot from **21 September 2025**, which
+contains:
 
-archRicePack will never claim that a Wayland desktop is X11. The X11 stage
-installs Xorg compatibility, configures GDM, and writes a report showing whether
-a real GNOME Xorg desktop session is available.
+| Component | Snapshot version |
+| --- | --- |
+| GNOME Shell | 48.5 |
+| Mutter | 48.5 |
+| GDM | 48.0 |
+| GNOME Session | 48.0 |
+| GNOME Shell Extensions | 48.3 |
 
-## Supported configuration performed by this repository
+## Coherent snapshot, not a partial upgrade
 
-Run:
+Freezing only `gnome-shell` and `mutter` while continuing to upgrade the rest
+of Arch is unsupported. Shared libraries and GNOME components are rebuilt
+together. This repository therefore points `core`, `extra`, and `multilib` to
+one date in `configs/pacman/pacman.conf`.
 
-```bash
-bash scripts/06-configure-gnome-x11.sh
-```
+`IgnorePkg` and `IgnoreGroup` are extra guardrails requested for the desktop
+stack. The dated repositories are the mechanism that keeps the system
+internally consistent. A pacman pre-transaction hook refuses package changes
+if any repository is moved away from the expected snapshot.
 
-It installs:
+## Fresh installation
 
-```text
-xorg-server
-xorg-xauth
-xorg-xinit
-xorg-xrandr
-xf86-input-libinput
-```
+Use the BIOS or UEFI installer in `installation/`. Both pass
+`configs/pacman/pacman-bootstrap.conf` to `pacstrap`, so the base system and
+GNOME desktop come from the same date. Chroot mode then installs the permanent
+policy and verifies GNOME 48 before first login.
 
-It then safely ensures this setting exists under `[daemon]` without replacing
-the rest of `/etc/gdm/custom.conf`:
+## Converting an existing Arch installation
 
-```ini
-[daemon]
-WaylandEnable=false
-```
+Do not downgrade GNOME while a graphical GNOME session is running.
 
-It also checks these session definitions:
+1. Switch to a text TTY with `Ctrl+Alt+F3` and log in.
+2. Stop the display manager:
 
-```text
-/usr/share/xsessions/gnome-xorg.desktop
-/usr/share/xsessions/gnome.desktop
-```
+   ```bash
+   sudo systemctl isolate multi-user.target
+   ```
 
-Use strict verification when a real GNOME Xorg desktop is mandatory:
+3. From the repository, run:
 
-```bash
-bash scripts/06-configure-gnome-x11.sh --strict
-```
+   ```bash
+   ./install-rice.sh --prepare-x11
+   ```
 
-Strict mode fails when the installed GNOME packages are Wayland-only.
+4. Reboot, select **GNOME on Xorg** in GDM, and run the normal installer:
 
-## Graphics drivers
+   ```bash
+   ./install-rice.sh
+   ```
 
-The generic modesetting driver supplied by `xorg-server` is the preferred
-default for most modern Intel and AMD systems. Do not install a legacy DDX
-driver merely because of the GPU vendor.
+The preparation stage performs a full `pacman -Syyuu` against the dated
+snapshot. It will not proceed from a running graphical session.
 
-Install a hardware-specific driver only when the machine requires it:
+## Verification
 
-```bash
-# AMD legacy/special-case DDX
-sudo pacman -S xf86-video-amdgpu
-
-# NVIDIA open-source driver
-sudo pacman -S xf86-video-nouveau
-
-# NVIDIA proprietary driver (select the package matching the kernel)
-sudo pacman -S nvidia-utils
-```
-
-## Verifying the running session
-
-After logging in, run:
+The X11 stage requires GNOME major version 48, writes `WaylandEnable=false`
+under `[daemon]` in `/etc/gdm/custom.conf`, and requires an installed GNOME
+Xorg session definition. After login:
 
 ```bash
 printf '%s\n' "$XDG_SESSION_TYPE"
 loginctl show-session "$XDG_SESSION_ID" -p Type
 ```
 
-A real X11 desktop reports `x11`. `xwayland` processes inside a Wayland GNOME
-session do not make the desktop an X11 session.
+Both must identify the desktop as `x11`. All GNOME user-session stages fail
+closed when run under Wayland.
 
-## Why the repository does not downgrade GNOME automatically
+## Maintenance consequence
 
-Downgrading GNOME 51 to archived GNOME 48 packages would require downgrading a
-large, tightly coupled dependency set and withholding normal Arch upgrades. It
-would create an unsupported and increasingly insecure partial-upgrade system.
-That operation is intentionally not automated.
+This is a deliberately frozen Arch snapshot. It does not receive later Arch
+security fixes or current official-package updates, and current AUR recipes may
+eventually stop building against it. That is the cost of retaining the native
+GNOME 48 X11 session after Arch moved on. Moving to a newer snapshot requires a
+new, tested X11-capable desktop strategy; simply changing the mirror or removing
+one `IgnorePkg` entry is not supported.
 
 References:
 
 - <https://release.gnome.org/49/developers/>
-- <https://wiki.archlinux.org/title/GDM#Use_Xorg_backend>
-- <https://wiki.archlinux.org/title/Xorg>
-- <https://archlinux.org/packages/extra/x86_64/gnome-session/files/>
+- <https://wiki.archlinux.org/title/Arch_Linux_Archive>
+- <https://wiki.archlinux.org/title/System_maintenance#Partial_upgrades_are_unsupported>
+- <https://man.archlinux.org/man/pacman.conf.5>

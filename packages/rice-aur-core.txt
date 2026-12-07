@@ -1,6 +1,6 @@
-# AUR packages required/preferred by the rice installer.
-# Installed with yay when available.
+# AUR packages with no matching package in the pinned official snapshot.
+# AUR is rolling; failures are reported without corrupting official packages.
 
 google-chrome
+preload
 visual-studio-code-bin
-ventoy-bin

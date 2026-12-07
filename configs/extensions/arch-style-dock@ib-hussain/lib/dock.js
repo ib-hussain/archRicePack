@@ -91,8 +91,8 @@ export class Dock {
             onPress: (event) => this.onPress(event),
             onRelease: (event) => this.onRelease(event),
         }, scale);
-        // Wayland only: the stage has no input region to maintain, so the chrome only has to be tracked for its place in the
-        // actor tree. Fullscreen is handled here (updateVisibility) rather than by `trackFullscreen`, together with the overview.
+        // GNOME Shell maintains the input region for chrome actors on X11.
+        // Fullscreen is handled here (updateVisibility), together with the overview.
         Main.layoutManager.addChrome(this.view.root, {
             affectsStruts: false,
             trackFullscreen: false,

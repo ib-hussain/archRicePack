@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
     cat <<'USAGE'
-Usage: 07-setup-vscode.sh [options]
+Usage: 09-setup-vscode.sh [options]
 
 Options:
   --repair-profile  Back up and rebuild VS Code's Linux user-data profile
@@ -81,17 +81,21 @@ require_gnome_session
 require_arch
 require_command pgrep
 
-command -v code >/dev/null 2>&1 ||
-    fail "Visual Studio Code is not installed. Run scripts/01-install-packages.sh first."
+if ! command -v code >/dev/null 2>&1; then
+    warn "Visual Studio Code is unavailable; its optional AUR package may have failed. Skipping VS Code configuration."
+    exit 0
+fi
 
 CODE_COMMAND="$(command -v code)"
 CODE_REAL_PATH="$(readlink -f -- "$CODE_COMMAND")"
 CODE_PACKAGE_OWNER="$(pacman -Qqo "$CODE_REAL_PATH" 2>/dev/null || true)"
 if ! pacman -Q visual-studio-code-bin >/dev/null 2>&1; then
-    fail "The AUR package visual-studio-code-bin is not installed, although $CODE_COMMAND exists."
+    warn "The active code command is not the expected visual-studio-code-bin package. Skipping profile changes."
+    exit 0
 fi
 if [[ "$CODE_PACKAGE_OWNER" != "visual-studio-code-bin" ]]; then
-    fail "The active code command is not owned by visual-studio-code-bin: $CODE_REAL_PATH"
+    warn "The active code command is not owned by visual-studio-code-bin: $CODE_REAL_PATH. Skipping profile changes."
+    exit 0
 fi
 
 code_process_ids() {

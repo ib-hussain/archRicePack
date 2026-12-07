@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Apply Ibrahim's five named modes using Arch's supported power-profile and
+# CPU-frequency interfaces. Unsupported hardware controls are skipped safely.
+
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+MODE="${1:-}"
+INVOKING_USER="${SUDO_USER:-${USER:-ibrahim}}"
+USER_HOME="$(getent passwd "$INVOKING_USER" | awk -F: 'NR == 1 {print $6}')"
+LOG_DIR="$USER_HOME/.local/state/arch-rice-pack/logs"
+LOG_FILE="$LOG_DIR/power-profiles.log"
+
+mkdir -p "$LOG_DIR"
+touch "$LOG_FILE"
+if [[ -n "${SUDO_USER:-}" ]]; then
+    chown "$SUDO_USER:$(id -gn "$SUDO_USER")" "$LOG_DIR" "$LOG_FILE"
+fi
+
+log() { printf '%s [%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$2" >>"$LOG_FILE"; }
+fail() { log ERROR "$1"; printf '%s\n' "$1" >&2; exit 1; }
+
+[[ "$EUID" -eq 0 ]] || fail "Run ib-power-mode through sudo."
+case "$MODE" in
+    ultrasaver|saver|balanced|performance|maximum) ;;
+    *) fail "Usage: ib-power-mode {ultrasaver|saver|balanced|performance|maximum}" ;;
+esac
+
+set_profile() {
+    local profile="$1"
+    if command -v powerprofilesctl >/dev/null 2>&1; then
+        powerprofilesctl set "$profile" >/dev/null 2>&1 ||
+            log WARN "Power profile '$profile' is unsupported on this hardware."
+    fi
+}
+
+set_governor() {
+    local governor="$1"
+    if command -v cpupower >/dev/null 2>&1; then
+        cpupower frequency-set -g "$governor" >/dev/null 2>&1 ||
+            log WARN "CPU governor '$governor' is unsupported on this hardware."
+    fi
+}
+
+set_turbo() {
+    local enabled="$1"
+    if [[ -w /sys/devices/system/cpu/intel_pstate/no_turbo ]]; then
+        if [[ "$enabled" == 1 ]]; then
+            printf '0\n' >/sys/devices/system/cpu/intel_pstate/no_turbo ||
+                log WARN "Could not enable Intel turbo."
+        else
+            printf '1\n' >/sys/devices/system/cpu/intel_pstate/no_turbo ||
+                log WARN "Could not disable Intel turbo."
+        fi
+    elif [[ -w /sys/devices/system/cpu/cpufreq/boost ]]; then
+        printf '%s\n' "$enabled" >/sys/devices/system/cpu/cpufreq/boost ||
+            log WARN "Could not change CPU boost state."
+    fi
+}
+
+set_brightness() {
+    local percent="$1"
+    command -v brightnessctl >/dev/null 2>&1 || return 0
+    brightnessctl set "${percent}%" >/dev/null 2>&1 ||
+        log WARN "Display brightness control is unavailable."
+}
+
+case "$MODE" in
+    ultrasaver)
+        set_profile power-saver
+        set_governor powersave
+        set_turbo 0
+        set_brightness 10
+        sysctl -q -w vm.swappiness=10 || true
+        ;;
+    saver)
+        set_profile power-saver
+        set_governor powersave
+        set_turbo 0
+        set_brightness 50
+        sysctl -q -w vm.swappiness=10 || true
+        ;;
+    balanced)
+        set_profile balanced
+        set_governor powersave
+        set_turbo 1
+        set_brightness 80
+        sysctl -q -w vm.swappiness=60 || true
+        ;;
+    performance)
+        set_profile performance
+        set_governor performance
+        set_turbo 1
+        set_brightness 100
+        sysctl -q -w vm.swappiness=10 || true
+        ;;
+    maximum)
+        set_profile performance
+        set_governor performance
+        set_turbo 1
+        set_brightness 100
+        sysctl -q -w vm.swappiness=1 || true
+        ;;
+esac
+
+log INFO "Applied power mode: $MODE"
+printf 'Applied power mode: %s\n' "$MODE"

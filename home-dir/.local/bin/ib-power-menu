@@ -1,5 +1,5 @@
 #!/bin/bash
-LOG_FILE="$HOME/.local/state/ubuntuRicePack/logs/power-profiles.log"
+LOG_FILE="$HOME/.local/state/arch-rice-pack/logs/power-profiles.log"
 mkdir -p "$(dirname "$LOG_FILE")"
 echo "$(date '+%Y-%m-%d %H:%M:%S') [INFO] Displaying power menu" >> "$LOG_FILE"
 

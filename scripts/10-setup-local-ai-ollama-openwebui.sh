@@ -1,220 +1,193 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
+# Optional, independent Ollama + Open WebUI installer for Arch and Arch WSL.
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=00-common.sh
 source "$SCRIPT_DIR/00-common.sh"
 
 reexec_as_target_user_if_root "$0" "$@"
-require_user_session
+require_normal_user
+require_arch
 
 if [[ "${SKIP_LOCAL_AI:-0}" == "1" ]]; then
     warn "SKIP_LOCAL_AI=1 set. Skipping Ollama/Open WebUI setup."
     exit 0
 fi
 
-log "Setting up Ollama + Open WebUI."
-
-install_pacman_package ollama
-# install_pacman_package ollama-cuda
-install_pacman_package docker
-install_pacman_package docker-compose
-install_pacman_package xdg-utils
-install_pacman_package imagemagick
-
-# ----- Ensure Ollama listens on all interfaces for Docker access -----
-log "Configuring Ollama to listen on 0.0.0.0 so Docker can reach it."
-sudo mkdir -p /etc/systemd/system/ollama.service.d
-
-sudo tee /etc/systemd/system/ollama.service.d/override.conf <<'EOF' >/dev/null
-[Service]
-Environment=OLLAMA_HOST=0.0.0.0:11434
-EOF
-
-sudo systemctl daemon-reload
-sudo systemctl try-restart ollama.service 2>/dev/null || true
-# ---------------------------------------------------------------------
-
-log "Enabling services."
-sudo systemctl enable --now ollama.service || warn "Could not enable/start ollama.service."
-sudo systemctl enable --now docker.service || warn "Could not enable/start docker.service."
-
-if getent group docker >/dev/null 2>&1; then
-    sudo usermod -aG docker "$USER" || true
-    warn "User added to docker group."
-fi
-
-# ----- Run all subsequent docker commands as the invoking user, not root -----
-# Using sudo for the docker daemon-level setup above is fine (systemd units,
-# package install), but the container itself should be created under the
-# user's own docker context. Mixing sudo and group-based docker access
-# creates ownership splits between root and the user across reruns, and on
-# this script that previously caused open-webui's named volume to end up
-# owned in a way the container's runtime user couldn't write to -- which
-# made the entrypoint silently exit 0 before the app ever started.
-#
-# `sg docker -c '...'` runs a command in the docker group context for this
-# script's process, without requiring a fresh login shell first.
-run_as_docker_user() {
-    if id -nG "$USER" | grep -qw docker; then
-        sg docker -c "$*"
-    else
-        # Group membership not active in this shell yet (e.g. first run,
-        # before logout/login). Fall back to sudo just for this invocation.
-        sudo "$@"
+have_systemd || {
+    if is_wsl; then
+        fail "Enable systemd in /etc/wsl.conf, run 'wsl --shutdown' in PowerShell, reopen Arch WSL, and rerun this script."
     fi
+    fail "systemd must be running before Ollama and Docker can be configured."
 }
-# ------------------------------------------------------------------------------
 
-log "Waiting for Ollama API."
-for i in {1..30}; do
-    if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
-        log "Ollama API is reachable."
-        break
-    fi
-    sleep 1
+for package_name in ollama docker docker-compose curl openssl xdg-utils; do
+    install_pacman_package "$package_name" ||
+        fail "Could not install Local AI prerequisite: $package_name"
+    pacman -Q "$package_name" >/dev/null 2>&1 ||
+        fail "Local AI prerequisite is not installed: $package_name"
 done
 
-if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
-    log "Pulling gemma3:1b"
-    ollama pull gemma3:1b || warn "Could not pull gemma3:1b. It can be pulled later with: ollama pull gemma3:1b"
-    log "Pulling deepseek-r1"
-    ollama pull deepseek-r1 || warn "Could not pull deepseek-r1. It can be pulled later with: ollama pull deepseek-r1"
-    log "Pulling qwen2.5-coder:3b"
-    ollama pull qwen2.5-coder:3b || warn "Could not pull qwen2.5-coder:3b. It can be pulled later with: ollama pull qwen2.5-coder:3b"
+log "Configuring Ollama for the local Docker bridge."
+override_file="$(make_temp_file)"
+register_temp_path "$override_file"
+cat >"$override_file" <<'OLLAMA_SERVICE'
+[Service]
+Environment="OLLAMA_HOST=0.0.0.0:11434"
+Environment="OLLAMA_KEEP_ALIVE=5m"
+Environment="OLLAMA_NUM_PARALLEL=1"
+Environment="OLLAMA_MAX_LOADED_MODELS=1"
+OLLAMA_SERVICE
+run_root install -Dm644 \
+    "$override_file" \
+    /etc/systemd/system/ollama.service.d/override.conf
+
+run_root systemctl daemon-reload
+run_root systemctl enable --now ollama.service
+run_root systemctl restart ollama.service
+run_root systemctl enable --now docker.service
+
+if getent group docker >/dev/null 2>&1; then
+    run_root usermod -aG docker "$TARGET_USER"
+fi
+
+log "Waiting for the Ollama API."
+wait_for_url http://127.0.0.1:11434/api/tags 60 2 ||
+    fail "Ollama did not become reachable. Check: journalctl -u ollama -e"
+
+if [[ -n "${OLLAMA_MODELS:-}" ]]; then
+    IFS=',' read -r -a models <<<"$OLLAMA_MODELS"
 else
-    warn "Ollama API did not become reachable. Skipping model pull."
+    models=("gemma3:1b" "qwen2.5-coder:3b")
 fi
 
-log "Installing Open WebUI Docker container."
+for model in "${models[@]}"; do
+    model="${model#"${model%%[![:space:]]*}"}"
+    model="${model%"${model##*[![:space:]]}"}"
+    [[ -n "$model" ]] || continue
+    log "Pulling Ollama model: $model"
+    ollama pull "$model" || warn "Model pull failed and can be retried later: $model"
+done
 
-if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx 'open-webui'; then
-    log "Removing existing open-webui container."
-    docker rm -f open-webui || true
+OPENWEBUI_PORT="${OPENWEBUI_PORT:-3000}"
+[[ "$OPENWEBUI_PORT" =~ ^[0-9]+$ ]] &&
+    ((OPENWEBUI_PORT >= 1024 && OPENWEBUI_PORT <= 65535)) ||
+    fail "OPENWEBUI_PORT must be between 1024 and 65535."
+
+OPENWEBUI_IMAGE="${OPENWEBUI_IMAGE:-ghcr.io/open-webui/open-webui:main}"
+OPENWEBUI_CONFIG_DIR="$TARGET_HOME/.config/archRicePack"
+OPENWEBUI_ENV="$OPENWEBUI_CONFIG_DIR/openwebui.env"
+mkdir -p -- "$OPENWEBUI_CONFIG_DIR"
+
+WEBUI_SECRET_KEY=""
+if [[ -f "$OPENWEBUI_ENV" ]]; then
+    WEBUI_SECRET_KEY="$(
+        sed -n 's/^WEBUI_SECRET_KEY=\([0-9a-fA-F]\{64\}\)$/\1/p' \
+            "$OPENWEBUI_ENV" | head -n 1
+    )"
+fi
+[[ -n "$WEBUI_SECRET_KEY" ]] || WEBUI_SECRET_KEY="$(openssl rand -hex 32)"
+
+umask 077
+cat >"$OPENWEBUI_ENV" <<OPENWEBUI_CONFIG
+OLLAMA_BASE_URL=http://host.docker.internal:11434
+WEBUI_SECRET_KEY=$WEBUI_SECRET_KEY
+OPENWEBUI_CONFIG
+chmod 0600 "$OPENWEBUI_ENV"
+umask 022
+
+log "Installing the Open WebUI container while preserving its data volume."
+run_root docker pull "$OPENWEBUI_IMAGE"
+if run_root docker container inspect open-webui >/dev/null 2>&1; then
+    run_root docker rm -f open-webui
 fi
 
-# Remove the named volume too if it exists with bad ownership from a
-# previous sudo-based run. Comment this out if you want to preserve
-# existing chat history/data across the fix.
-if docker volume inspect open-webui >/dev/null 2>&1; then
-    log "Found existing open-webui volume. Checking ownership..."
-    OWNER_UID=$(docker run --rm -v open-webui:/data alpine stat -c '%u' /data 2>/dev/null || echo "unknown")
-    log "Volume /data is currently owned by UID: ${OWNER_UID}"
-fi
-
-# Run the container as the current invoking user instead of via sudo, now
-# that docker group membership is set up. This keeps the named volume's
-# ownership consistent with what the container's entrypoint expects, and
-# avoids the silent-exit-0 failure mode from ownership mismatches.
-docker run -d -p 3000:8080 \
-    --add-host=host.docker.internal:host-gateway \
-    -e OLLAMA_BASE_URL=http://host.docker.internal:11434 \
-    -v open-webui:/app/backend/data \
+run_root docker run -d \
     --name open-webui \
-    --restart always \
-    --health-cmd="curl -fsS http://localhost:8080/health || exit 1" \
-    --health-interval=10s \
-    --health-timeout=5s \
-    --health-retries=3 \
-    --health-start-period=30s \
-    --entrypoint bash \
-    ghcr.io/open-webui/open-webui:main \
-    -c "pip install --quiet --upgrade typer && bash start.sh" \
-    || warn "Open WebUI Docker container failed to start."
-# NOTE: the ghcr.io/open-webui/open-webui:main image has shipped, at least
-# as of the digest pulled while debugging this, with a broken `typer`
-# install (`typer.Typer()` raises AttributeError on import). This made the
-# container exit cleanly (code 0) within ~500ms of every single start,
-# with completely empty logs, before uvicorn ever got a chance to print
-# anything -- since the crash happens at import time inside
-# open_webui/__init__.py, before logging is configured. The one-line
-# `pip install --upgrade typer` before launching start.sh fixes it without
-# needing to rebuild the image. If a future image revision fixes this
-# upstream, this becomes a harmless no-op (pip will just confirm typer is
-# already up to date), so it's safe to leave in permanently.
+    --restart unless-stopped \
+    -p "$OPENWEBUI_PORT:8080" \
+    --add-host host.docker.internal:host-gateway \
+    --env-file "$OPENWEBUI_ENV" \
+    -v open-webui:/app/backend/data \
+    "$OPENWEBUI_IMAGE"
 
-log "Waiting to confirm Open WebUI actually started (not just exited 0 immediately)."
-sleep 5
-CONTAINER_STATE=$(docker inspect open-webui --format='{{.State.Status}}' 2>/dev/null || echo "missing")
-EXIT_CODE=$(docker inspect open-webui --format='{{.State.ExitCode}}' 2>/dev/null || echo "n/a")
+wait_for_url "http://127.0.0.1:$OPENWEBUI_PORT/ready" 120 2 ||
+    fail "Open WebUI did not become ready. Check: sudo docker logs open-webui"
 
-if [[ "$CONTAINER_STATE" == "running" ]]; then
-    log "Open WebUI container is running."
-elif [[ "$CONTAINER_STATE" == "restarting" ]]; then
-    warn "Open WebUI is stuck in a restart loop (last exit code: ${EXIT_CODE})."
-    warn "Check logs with: docker logs open-webui --since 2m"
-    warn "This usually means a volume permissions mismatch. Try:"
-    warn "  docker run --rm -v open-webui:/data alpine chown -R 1000:1000 /data"
-    warn "(adjust UID/GID to whatever the open-webui image expects -- check with: docker run --rm ghcr.io/open-webui/open-webui:main id)"
-else
-    warn "Open WebUI container state is unexpected: ${CONTAINER_STATE} (exit code: ${EXIT_CODE})"
-fi
+create_openwebui_launcher() {
+    local application_dir="$TARGET_HOME/.local/share/applications"
+    local icon_dir="$TARGET_HOME/.local/share/icons/apps"
+    local icon_name="applications-internet"
+    local icon_source="$REPO_ROOT/assets/arch-icons/open-webui.svg"
+    local desktop_file="$application_dir/openwebui.desktop"
 
-log "Creating Open WebUI launcher."
+    mkdir -p -- "$TARGET_HOME/.local/bin" "$application_dir" "$icon_dir"
+    if [[ -f "$icon_source" ]]; then
+        install -Dm644 "$icon_source" "$icon_dir/openwebui.svg"
+        icon_name="openwebui"
+    fi
 
-mkdir -p "$HOME/.local/share/applications" "$HOME/.local/share/icons/hicolor/scalable/apps" "$HOME/.local/bin"
-
-cat > "$HOME/.local/bin/openwebui-launcher" <<'LAUNCHER'
+    cat >"$TARGET_HOME/.local/bin/openwebui-launcher" <<LAUNCHER
 #!/usr/bin/env bash
 set -Eeuo pipefail
-
-URL="http://localhost:3000"
-
+url="http://127.0.0.1:$OPENWEBUI_PORT"
 if command -v google-chrome-stable >/dev/null 2>&1; then
-    exec google-chrome-stable --app="$URL" --class=OpenWebUI
-elif command -v google-chrome >/dev/null 2>&1; then
-    exec google-chrome --app="$URL" --class=OpenWebUI
-elif command -v firefox >/dev/null 2>&1; then
-    exec firefox "$URL"
-elif command -v chromium >/dev/null 2>&1; then
-    exec chromium --app="$URL" --class=OpenWebUI
+    exec google-chrome-stable --app="\$url" --class=OpenWebUI
 fi
+exec xdg-open "\$url"
 LAUNCHER
+    chmod 0755 "$TARGET_HOME/.local/bin/openwebui-launcher"
 
-chmod +x "$HOME/.local/bin/openwebui-launcher"
-cp "$HOME/archRicePack/assets/arch-icons/open-webui.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/openwebui.svg"
-chmod +x "$HOME/.local/share/icons/hicolor/scalable/apps/openwebui.svg"
-gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" >/dev/null 2>&1 || true
-
-cat > "$HOME/.local/share/applications/openwebui.desktop" <<'DESKTOP'
+    cat >"$desktop_file" <<DESKTOP
 [Desktop Entry]
 Type=Application
+Version=1.0
 Name=Open WebUI
-Comment=Local AI chat interface for Ollama
-Exec=openwebui-launcher
-Icon=openwebui
+Comment=Local AI chat interface powered by Ollama
+Exec=$TARGET_HOME/.local/bin/openwebui-launcher
+Icon=$icon_name
 Terminal=false
-Categories=Network;Utility;Development;AI;
+Categories=Utility;
 StartupNotify=true
 DESKTOP
+    chmod 0755 "$desktop_file"
+    update-desktop-database "$application_dir" >/dev/null 2>&1 || true
+}
 
-update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
+pin_openwebui_if_x11() {
+    [[ "${XDG_SESSION_TYPE:-}" == "x11" ]] || return 0
+    have_user_session || return 0
+    command -v gsettings >/dev/null 2>&1 || return 0
 
-log "Pinning Open WebUI to GNOME dock favourites."
-
-python - <<'PY'
+    python3 - <<'PY'
 import ast
 import subprocess
 
+schema = "org.gnome.shell"
+key = "favorite-apps"
 target = "openwebui.desktop"
-
-raw = subprocess.check_output(["gsettings", "get", "org.gnome.shell", "favorite-apps"], text=True).strip()
-raw = raw.replace("@as ", "")
-
+raw = subprocess.check_output(["gsettings", "get", schema, key], text=True).strip()
+if raw.startswith("@as "):
+    raw = raw[4:]
 try:
-    favs = ast.literal_eval(raw)
-    if not isinstance(favs, list):
-        favs = []
-except Exception:
-    favs = []
-
-if target not in favs:
-    favs.append(target)
-
-value = "[" + ", ".join("'" + x + "'" for x in favs) + "]"
-subprocess.run(["gsettings", "set", "org.gnome.shell", "favorite-apps", value], check=False)
-print(value)
+    favorites = ast.literal_eval(raw)
+except (SyntaxError, ValueError):
+    favorites = []
+if not isinstance(favorites, list):
+    favorites = []
+if target not in favorites:
+    favorites.append(target)
+rendered = "[" + ", ".join(repr(item) for item in favorites) + "]"
+subprocess.run(["gsettings", "set", schema, key, rendered], check=True)
 PY
+}
 
-log "Open WebUI setup complete."
-log "Access URL: http://localhost:3000"
-log "If Docker group access does not work immediately, log out and back in."
+create_openwebui_launcher
+pin_openwebui_if_x11
+
+log "Local AI setup is complete."
+log "Open WebUI: http://127.0.0.1:$OPENWEBUI_PORT"
+log "Docker group access becomes available to $TARGET_USER after the next login."

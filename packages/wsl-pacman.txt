@@ -82,9 +82,8 @@ fzf
 zoxide
 jq
 ncdu
-tldr
+tealdeer
 chafa
-p7zip
 7zip
 unrar
 

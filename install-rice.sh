@@ -19,6 +19,10 @@ while [[ $# -gt 0 ]]; do
             MODE="user-session"
             shift
             ;;
+        --prepare-x11)
+            MODE="prepare-x11"
+            shift
+            ;;
         --target-user)
             REQUESTED_TARGET_USER="${2:?Missing value for --target-user}"
             shift 2
@@ -40,8 +44,13 @@ Usage:
       Run only the GNOME user-session stage.
       This is normally launched automatically on first GNOME login after chroot.
 
+  ./install-rice.sh --prepare-x11
+      From a text TTY or chroot, reconcile the complete system to the coherent
+      Arch 2025/09/21 snapshot, install GNOME 48/Xorg, and disable Wayland.
+
 Environment:
-  SKIP_LOCAL_AI=1       Skip Ollama/Open WebUI setup.
+  INSTALL_LOCAL_AI=1    Also run the optional Ollama/Open WebUI installer.
+  SKIP_LOCAL_AI=1       Force-skip Local AI when invoking its script directly.
 EOF_HELP
             exit 0
             ;;
@@ -77,13 +86,21 @@ case "$MODE" in
         bash "$ROOT_DIR/scripts/12-chroot-preinstall.sh" --target-user "$TARGET_USER"
         ;;
     user-session)
-        require_user_session
+        require_x11_session
         bash "$ROOT_DIR/scripts/13-user-session-apply.sh"
         ;;
+    prepare-x11)
+        bash "$ROOT_DIR/scripts/00-restore-home-directory.sh"
+        bash "$ROOT_DIR/scripts/01-pin-gnome-x11.sh" --reconcile
+        bash "$ROOT_DIR/scripts/01-install-packages.sh"
+        bash "$ROOT_DIR/scripts/06-configure-gnome-x11.sh"
+        log "GNOME 48/X11 preparation complete. Reboot, choose GNOME on Xorg, then run ./install-rice.sh."
+        ;;
     normal)
-        require_user_session
+        require_x11_session
+        bash "$ROOT_DIR/scripts/00-restore-home-directory.sh"
+        bash "$ROOT_DIR/scripts/01-pin-gnome-x11.sh" --verify-only
         STEPS=(
-            "00-restore-home-directory.sh"
             "01-install-packages.sh"
             "06-configure-gnome-x11.sh"
             "02-restore-themes-and-configs.sh"
@@ -99,8 +116,9 @@ case "$MODE" in
         )
 
         for step in "${STEPS[@]}"; do
-            if [[ "${SKIP_LOCAL_AI:-0}" == "1" && "$step" == "10-setup-local-ai-ollama-openwebui.sh" ]]; then
-                warn "Skipping $step because SKIP_LOCAL_AI=1."
+            if [[ "$step" == "10-setup-local-ai-ollama-openwebui.sh" &&
+                    "${INSTALL_LOCAL_AI:-0}" != "1" ]]; then
+                warn "Skipping optional Local AI stage. Set INSTALL_LOCAL_AI=1 to include it."
                 continue
             fi
 

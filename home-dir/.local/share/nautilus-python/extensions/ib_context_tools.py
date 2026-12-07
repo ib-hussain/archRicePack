@@ -1,4 +1,4 @@
-"""UbuntuRicePack context-menu actions for Nautilus 4."""
+"""archRicePack context-menu actions for Nautilus 4."""
 
 from pathlib import Path
 import logging
@@ -13,7 +13,7 @@ gi.require_version("Nautilus", "4.1")
 from gi.repository import GObject, Nautilus  # noqa: E402
 
 
-LOGGER = logging.getLogger("ubuntuRicePack.nautilus")
+LOGGER = logging.getLogger("archRicePack.nautilus")
 
 
 class IBToolsExtension(GObject.GObject, Nautilus.MenuProvider):

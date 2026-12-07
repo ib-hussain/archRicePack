@@ -1,29 +1,18 @@
 #!/usr/bin/env bash
+set -Eeuo pipefail
 
-choice=$(zenity \
---list \
---title="Power Profile" \
---column="Mode" \
-"Battery Saver" \
-"Balanced" \
-"Performance" \
-"Maximum Performance")
+choice="$(zenity --list --title='Power Profile' --column='Mode' \
+    'Ultra Battery Saver' \
+    'Battery Saver' \
+    'Balanced' \
+    'Performance' \
+    'Maximum Performance' 2>/dev/null || true)"
 
 case "$choice" in
-
-    "Battery Saver")
-        ib-power-mode set powersaver
-        ;;
-
-    "Balanced")
-        ib-power-mode set balanced
-        ;;
-
-    "Performance")
-        ib-power-mode set performance
-        ;;
-
-    "Maximum Performance")
-        ib-power-mode set maximum
-        ;;
+    'Ultra Battery Saver') sudo /usr/local/bin/ib-power-mode ultrasaver ;;
+    'Battery Saver') sudo /usr/local/bin/ib-power-mode saver ;;
+    'Balanced') sudo /usr/local/bin/ib-power-mode balanced ;;
+    'Performance') sudo /usr/local/bin/ib-power-mode performance ;;
+    'Maximum Performance') sudo /usr/local/bin/ib-power-mode maximum ;;
+    '') exit 0 ;;
 esac

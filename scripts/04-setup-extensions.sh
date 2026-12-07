@@ -411,6 +411,8 @@ main() {
     build_desired_states
     discover_custom_extensions
     shell_major="$(detect_gnome_major)"
+    [[ "$shell_major" == "48" ]] ||
+        fail "Extension setup requires the pinned GNOME Shell 48; found $shell_major."
     cleanup_extension_conflicts
 
     if [[ "$STATE_ONLY" == "0" ]]; then
