@@ -242,6 +242,11 @@ and no matching Python binding. The following full transaction downgrades Orca
 to its compatible archived version, so this controlled intermediate step is
 required for the full archive transaction to resolve.
 
+It also installs and SHA-256 verifies the official keyring from the selected
+snapshot before rebuilding pacman's trust database. This allows signatures
+made by keys that were valid in 2025 to be checked without disabling package
+signature verification. The current keyring is backed up first.
+
 Do not “repair” the system by enabling live mirrors while GNOME remains pinned.
 That creates exactly the mixed dependency state the archive policy prevents.
 

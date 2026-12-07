@@ -12,6 +12,9 @@ source "$SCRIPT_DIR/00-common.sh"
 readonly SNAPSHOT_DATE="2025/09/21"
 readonly SNAPSHOT_ROOT="https://archive.archlinux.org/repos/$SNAPSHOT_DATE"
 readonly EXPECTED_GNOME_MAJOR="48"
+readonly SNAPSHOT_KEYRING_VERSION="20250807.1-1"
+readonly SNAPSHOT_KEYRING_URL="https://archive.archlinux.org/packages/a/archlinux-keyring/archlinux-keyring-${SNAPSHOT_KEYRING_VERSION}-any.pkg.tar.zst"
+readonly SNAPSHOT_KEYRING_SHA256="94c9dfc5167213960ecf8bbffcba265fb8f0afb8ea7b71c230eaeec80989764b"
 readonly PACMAN_SOURCE_DIR="$REPO_ROOT/configs/pacman"
 readonly BOOTSTRAP_CONFIG="$PACMAN_SOURCE_DIR/pacman-bootstrap.conf"
 readonly FINAL_CONFIG="$PACMAN_SOURCE_DIR/pacman.conf"
@@ -139,6 +142,49 @@ install_permanent_policy() {
     log "Installed the permanent GNOME 48/X11 package snapshot policy."
 }
 
+bootstrap_snapshot_trust() {
+    local keyring_temp_dir=""
+    local keyring_package=""
+    local keyring_backup="$BACKUP_ROOT/external/etc/pacman.d/gnupg"
+
+    require_command pacman-key
+    keyring_temp_dir="$(make_temp_dir)"
+    register_temp_path "$keyring_temp_dir"
+    keyring_package="$keyring_temp_dir/archlinux-keyring-${SNAPSHOT_KEYRING_VERSION}-any.pkg.tar.zst"
+
+    log "Downloading the pinned Arch snapshot keyring."
+    download_file "$SNAPSHOT_KEYRING_URL" "$keyring_package"
+    verify_sha256 "$keyring_package" "$SNAPSHOT_KEYRING_SHA256"
+
+    # Today's keyring intentionally disables packager keys that were valid for
+    # this historical snapshot. Install the keyring from the same archive date
+    # using its pinned SHA-256, then rebuild pacman's trust database solely from
+    # that archived official keyring. Package signature checking remains on.
+    if [[ -d /etc/pacman.d/gnupg ]]; then
+        run_root install -d -m700 "$(dirname -- "$keyring_backup")"
+        run_root rm -rf -- "$keyring_backup"
+        run_root cp -a -- /etc/pacman.d/gnupg "$keyring_backup"
+        log "Backed up the current pacman keyring: $keyring_backup"
+    fi
+
+    log "Installing Arch keyring $SNAPSHOT_KEYRING_VERSION for the archive transition."
+    run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
+        pacman --config "$BOOTSTRAP_CONFIG" -U --noconfirm "$keyring_package" ||
+        fail "Could not install the pinned snapshot keyring package."
+
+    run_root rm -rf -- /etc/pacman.d/gnupg
+    run_root pacman-key --init
+    run_root pacman-key --populate archlinux
+
+    # Perform a small signed transaction before the 700-package reconciliation
+    # so a trust problem fails early and clearly.
+    log "Verifying snapshot signatures with the certificate packages."
+    run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
+        pacman --config "$BOOTSTRAP_CONFIG" -Syy --noconfirm \
+            ca-certificates ca-certificates-utils ca-certificates-mozilla ||
+        fail "The rebuilt snapshot keyring could not verify signed archive packages."
+}
+
 reconcile_system() {
     local package_name=""
     local -a installed_retirements=()
@@ -149,6 +195,8 @@ reconcile_system() {
     if have_systemd && systemctl is-active --quiet gdm.service; then
         fail "GDM is running. Stop it from a TTY with: sudo systemctl isolate multi-user.target"
     fi
+
+    bootstrap_snapshot_trust
 
     # python-brltty 6.9.1 requires brltty 6.9.1, while the GNOME 48 archive
     # contains brltty 6.7 and no corresponding python-brltty package. Current

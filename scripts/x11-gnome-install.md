@@ -74,6 +74,13 @@ the newer binding, while archived Orca 48.6 depends directly on archived
 `brltty`; the short controlled removal allows the next complete transaction to
 downgrade the pair together. The binding is not required by this rice.
 
+Before any package downgrade, the stage installs the pinned
+`archlinux-keyring 20250807.1-1` package from the same snapshot, verifies its
+SHA-256 digest, backs up the current pacman keyring, and rebuilds pacman's trust
+database from that archived official keyring. This is necessary because newer
+keyrings can disable packager keys that validly signed historical packages.
+Package signature verification is never disabled.
+
 ## Verification
 
 The X11 stage requires GNOME major version 48, writes `WaylandEnable=false`
