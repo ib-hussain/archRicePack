@@ -261,6 +261,7 @@ install_snapshot_foundation() {
 
 reconcile_system() {
     local package_name=""
+    local attempt=0
     local -a installed_retirements=()
 
     if [[ -n "${XDG_SESSION_TYPE:-}" && "${XDG_SESSION_TYPE:-}" != "tty" ]]; then
@@ -293,10 +294,21 @@ reconcile_system() {
             fail "Could not remove an archive-incompatible package. Rerun --prepare-x11 from a TTY after resolving its reverse dependencies."
     fi
 
-    log "Reconciling all official packages to Arch snapshot $SNAPSHOT_DATE."
-    run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
-        pacman --config "$BOOTSTRAP_CONFIG" -Syyuu --noconfirm ||
-        fail "Full snapshot reconciliation failed."
+    # Newer firmware packages split files that belonged to firmware-other in
+    # this snapshot. Limit overwrite to firmware; never bypass conflicts across
+    # the entire filesystem. Pacman still resolves the complete transaction.
+    # Retry failed downloads using pacman's cache, but never continue after a
+    # failed transaction or ignore signature/dependency errors.
+    for attempt in 1 2 3; do
+        log "Reconciling official packages to $SNAPSHOT_DATE (attempt $attempt/3)."
+        if run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
+            pacman --config "$BOOTSTRAP_CONFIG" -Syyuu --noconfirm \
+                --overwrite 'usr/lib/firmware/*'; then
+            return 0
+        fi
+        warn "Snapshot transaction failed; cached downloads will be reused."
+    done
+    fail "Full snapshot reconciliation failed after three attempts. Review the pacman errors above."
 }
 
 destructive_reconcile_system() {
