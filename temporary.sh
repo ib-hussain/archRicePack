@@ -1,19 +1,22 @@
-packages_to_retire=()
-
-for package in \
-  libasan libatomic libgcc libgfortran libgomp liblsan \
-  libobjc libquadmath libstdc++ libtsan libubsan \
-  openssl-3 libmakepkg-dropins
-do
-  if pacman -Q "$package" >/dev/null 2>&1; then
-    packages_to_retire+=("$package")
-  fi
-done
-
-printf 'Package records selected for retirement:\n'
-printf '  %s\n' "${packages_to_retire[@]}"
-
-if ((${#packages_to_retire[@]})); then
-  pacman -Rdd --dbonly --noscriptlet --noconfirm \
-    "${packages_to_retire[@]}"
-fi
+env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
+  pacman --config configs/pacman/pacman-bootstrap.conf \
+  -Syyuu --noconfirm \
+  --overwrite 'usr/lib/libasan.so*' \
+  --overwrite 'usr/lib/libatomic.so*' \
+  --overwrite 'usr/lib/libgcc_s.so*' \
+  --overwrite 'usr/lib/libgfortran.so*' \
+  --overwrite 'usr/lib/libgomp.so*' \
+  --overwrite 'usr/lib/liblsan.so*' \
+  --overwrite 'usr/lib/libobjc.so*' \
+  --overwrite 'usr/lib/libquadmath.so*' \
+  --overwrite 'usr/lib/libstdc++.so*' \
+  --overwrite 'usr/lib/libtsan.so*' \
+  --overwrite 'usr/lib/libubsan.so*' \
+  --overwrite 'usr/lib/libcrypto.so.3' \
+  --overwrite 'usr/lib/libssl.so.3' \
+  --overwrite 'usr/share/info/libgomp.info.gz' \
+  --overwrite 'usr/share/info/libquadmath.info.gz' \
+  --overwrite 'usr/share/locale/*/LC_MESSAGES/libstdc++.mo' \
+  --overwrite 'usr/share/makepkg/reproducible/python.sh' \
+  --overwrite 'usr/lib/firmware/*' \
+  gcc-libs openssl pacman
