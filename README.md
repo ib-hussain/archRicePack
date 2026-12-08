@@ -176,7 +176,7 @@ The full desktop path performs these operations in order:
 
 Every entry in `scripts/` has one unique sequence number. `00` is the sourced
 runtime library; `01`–`17` are ordered stages; `18` and `19` are compatibility
-delegates; and `20` is the X11 design/recovery document.
+delegates.
 
 | Number | File | Responsibility |
 | --- | --- | --- |
@@ -200,7 +200,6 @@ delegates; and `20` is the X11 design/recovery document.
 | 17 | `17-wsl.sh` | Orchestrate CLI-only Arch WSL stages |
 | 18 | `18-install-rice-shell-extensions.sh` | Compatibility delegate to stage 08 |
 | 19 | `19-apply-custom-showapps-icon.sh` | Compatibility delegate to stage 08 |
-| 20 | `20-x11-gnome-install.md` | Explain the fixed GNOME 48/X11 design and recovery |
 
 Logs, backups, and reports are written under:
 
@@ -262,7 +261,6 @@ Important files:
 - `configs/pacman/pacman.conf` — permanent archive and GNOME guard policy.
 - `configs/pacman/verify-x11-snapshot` — package-transaction safety check.
 - `configs/dconf/dconf-complete.ini` — complete desktop dconf source.
-- `scripts/20-x11-gnome-install.md` — detailed conversion and recovery notes.
 
 ## Verification and recovery
 
