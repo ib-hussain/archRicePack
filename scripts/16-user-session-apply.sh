@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Apply every stage that requires Ibrahim's live GNOME X11/DBus session.
+
 set -Eeuo pipefail
 IFS=$'\n\t'
 
@@ -11,16 +13,16 @@ require_x11_session
 log "Starting archRicePack GNOME user-session stage."
 
 STEPS=(
-    "00-restore-home-directory.sh"
-    "02-restore-themes-and-configs.sh"
-    "03-setup-terminal.sh"
-    "05-load-dconf-settings.sh"
-    "04-setup-extensions.sh"
-    "07-setup-assets-grub-gdm-wallpaper.sh"
-    "09-setup-vscode.sh"
-    "14-system-stability.sh"
-    "15-install-power-profiles.sh"
-    "08-finalize-and-verify.sh"
+    "01-restore-home-directory.sh"
+    "05-restore-themes-and-configs.sh"
+    "06-setup-terminal.sh"
+    "07-load-dconf-settings.sh"
+    "08-setup-extensions.sh"
+    "09-setup-assets-grub-gdm-wallpaper.sh"
+    "10-setup-vscode.sh"
+    "12-system-stability.sh"
+    "13-install-power-profiles.sh"
+    "14-finalize-and-verify.sh"
 )
 
 for step in "${STEPS[@]}"; do

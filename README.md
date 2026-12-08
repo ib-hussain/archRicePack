@@ -61,12 +61,13 @@ At GDM, choose **GNOME on Xorg**. Verify the session and apply the desktop:
 ```bash
 echo "$XDG_SESSION_TYPE"   # must print: x11
 cd ~/archRicePack
-./install-rice.sh
+./install-rice.sh --user-session
 ```
 
-The normal installer refuses to run from Wayland or an unsupported GNOME
-version. If it is launched with `sudo`, user-side stages return to the selected
-normal user instead of producing root-owned home files.
+The user-session installer refuses to run from a TTY, Wayland, root, or an
+unsupported GNOME version. If a system mode is launched with `sudo` outside a
+chroot, it returns to the selected normal user instead of producing root-owned
+home files.
 
 ## Fresh Arch installation
 
@@ -112,17 +113,34 @@ Passwords are set interactively in chroot. After the first boot, log into
 
 | Command | Intended environment | Effect |
 | --- | --- | --- |
-| `./install-rice.sh` | Logged-in GNOME 48 X11 | Full personal desktop setup |
-| `./install-rice.sh --prepare-x11` | TTY or chroot | Full snapshot reconciliation and X11 preparation |
-| `sudo ./install-rice.sh --chroot --target-user ibrahim` | `arch-chroot` | System-safe preinstall and first-login registration |
-| `./install-rice.sh --user-session` | Logged-in GNOME 48 X11 | Only user-session settings |
-| `bash scripts/06-wsl.sh` | Arch WSL | CLI-only WSL package/configuration path |
+| `sudo ./install-rice.sh --chroot` | `arch-chroot`, or a TTY when not chrooted | Chroot preinstall; outside chroot, verify completed work and continue it |
+| `./install-rice.sh --user-session` | Logged-in GNOME 48 X11 terminal | Apply personal files, dconf, extensions, editor, and desktop settings |
+| `./install-rice.sh --prepare-x11` | Interactive text TTY | Reconcile the snapshot and prepare GNOME 48/X11 |
+| `./install-rice.sh --destruct-build` | Interactive text TTY | No backups; delete incompatible packages and rebuild GNOME 48/X11 |
 
-Open WebUI is intentionally optional because it downloads models and starts
-local services. Include it in a normal installation with:
+These are the only four public installer modes. Running `install-rice.sh`
+without one of them prints help instead of guessing the environment. The
+default target user is `ibrahim`; `--target-user NAME` can override it.
+
+`--destruct-build` is deliberately irreversible. It deletes every installed
+package absent from the 2025-09-21 repositories, removes the existing top-level
+GNOME/X11 stack with dependency checks bypassed, then immediately reconciles
+the remaining official system and reinstalls the repository inventories. It
+does not create configuration, pacman-policy, or keyring backups. It requires
+the exact confirmation `DESTROY AND REBUILD` unless
+`RICE_DESTRUCT_CONFIRMED=1` is explicitly set.
+
+The separate Arch WSL entry point remains:
 
 ```bash
-INSTALL_LOCAL_AI=1 ./install-rice.sh
+bash scripts/17-wsl.sh
+```
+
+Open WebUI is intentionally optional because it downloads models and starts
+local services. Run its dedicated numbered stage after the desktop setup:
+
+```bash
+bash scripts/11-setup-local-ai-ollama-openwebui.sh
 ```
 
 The stage uses Ollama, Docker's official Open WebUI container layout, a named
@@ -146,11 +164,42 @@ The full desktop path performs these operations in order:
 10. Optionally install Ollama/Open WebUI.
 11. Apply stability, power-profile, and final verification stages.
 
+Every entry in `scripts/` has one unique sequence number. `00` is the sourced
+runtime library; `01`–`17` are ordered stages; `18` and `19` are compatibility
+delegates; and `20` is the X11 design/recovery document.
+
+| Number | File | Responsibility |
+| --- | --- | --- |
+| 00 | `00-common.sh` | Shared users, logging, privilege, session, backup, package, and safety helpers |
+| 01 | `01-restore-home-directory.sh` | Overwrite the target home with the captured home tree |
+| 02 | `02-pin-gnome-x11.sh` | Configure, reconcile, destructively rebuild, or verify the archive policy |
+| 03 | `03-install-packages.sh` | Install official and AUR inventories as the correct user |
+| 04 | `04-configure-gnome-x11.sh` | Install/verify Xorg and disable GDM Wayland |
+| 05 | `05-restore-themes-and-configs.sh` | Validate copied configuration and Arch-specific paths |
+| 06 | `06-setup-terminal.sh` | Install Bash, Fastfetch, fonts, pyenv, and terminal helpers |
+| 07 | `07-load-dconf-settings.sh` | Load the complete dconf snapshot |
+| 08 | `08-setup-extensions.sh` | Reconcile extension code and enabled/disabled inventories |
+| 09 | `09-setup-assets-grub-gdm-wallpaper.sh` | Install GRUB, account, and wallpaper assets |
+| 10 | `10-setup-vscode.sh` | Restore VS Code and Nautilus integration |
+| 11 | `11-setup-local-ai-ollama-openwebui.sh` | Optional Ollama/Open WebUI installation |
+| 12 | `12-system-stability.sh` | Verify snapshot policy and desktop prerequisites |
+| 13 | `13-install-power-profiles.sh` | Install the five-mode power menu |
+| 14 | `14-finalize-and-verify.sh` | Reconcile extension state and produce the final summary |
+| 15 | `15-chroot-preinstall.sh` | Run chroot-safe system work and register first login |
+| 16 | `16-user-session-apply.sh` | Orchestrate live GNOME X11 user stages |
+| 17 | `17-wsl.sh` | Orchestrate CLI-only Arch WSL stages |
+| 18 | `18-install-rice-shell-extensions.sh` | Compatibility delegate to stage 08 |
+| 19 | `19-apply-custom-showapps-icon.sh` | Compatibility delegate to stage 08 |
+| 20 | `20-x11-gnome-install.md` | Explain the fixed GNOME 48/X11 design and recovery |
+
 Logs, backups, and reports are written under:
 
 ```text
 ~/.local/state/arch-rice-pack/
 ```
+
+Destructive mode still writes a log and verification reports, but its backup
+directory is disabled.
 
 ## GNOME extensions
 
@@ -168,7 +217,7 @@ The repository owns three GNOME-48 extensions:
 DING, AppIndicator, User Themes, and the selected stock GNOME extensions come
 from the pinned Arch packages. The setup disables and removes stale local
 Dash-to-Dock, Ubuntu Dock, Hide Top Bar, `arch-dock-icon`, and earlier dock
-implementations. `scripts/11-apply-custom-showapps-icon.sh` remains only as a
+implementations. `scripts/19-apply-custom-showapps-icon.sh` remains only as a
 compatibility entry point and delegates to the inventory-driven extension
 stage; it does not run the deleted icon-patching pipeline.
 
@@ -203,15 +252,15 @@ Important files:
 - `configs/pacman/pacman.conf` — permanent archive and GNOME guard policy.
 - `configs/pacman/verify-x11-snapshot` — package-transaction safety check.
 - `configs/dconf/dconf-complete.ini` — complete desktop dconf source.
-- `scripts/x11-gnome-install.md` — detailed conversion and recovery notes.
+- `scripts/20-x11-gnome-install.md` — detailed conversion and recovery notes.
 
 ## Verification and recovery
 
 Verify the package/X11 policy:
 
 ```bash
-bash scripts/01-pin-gnome-x11.sh --verify-only
-bash scripts/06-configure-gnome-x11.sh --configure-only
+bash scripts/02-pin-gnome-x11.sh --verify-only
+bash scripts/04-configure-gnome-x11.sh --configure-only
 echo "$XDG_SESSION_TYPE"
 ```
 
@@ -233,7 +282,7 @@ enter `arch-chroot`, ensure GDM is stopped, and rerun:
 
 ```bash
 cd /home/ibrahim/archRicePack
-RICE_TARGET_USER=ibrahim bash scripts/01-pin-gnome-x11.sh --reconcile
+RICE_TARGET_USER=ibrahim bash scripts/02-pin-gnome-x11.sh --reconcile
 ```
 
 The reconciliation force-removes `python-brltty` when it is present: that newer

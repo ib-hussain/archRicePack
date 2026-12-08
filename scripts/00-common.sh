@@ -51,9 +51,12 @@ LOG_DIR="$STATE_DIR/logs"
 BACKUP_ROOT="${RICE_BACKUP_ROOT:-$STATE_DIR/backups/$RUN_ID}"
 
 if [[ "$EUID" -eq 0 ]]; then
-    install -d -o "$TARGET_USER" -g "$TARGET_GROUP" "$LOG_DIR" "$BACKUP_ROOT"
+    install -d -o "$TARGET_USER" -g "$TARGET_GROUP" "$LOG_DIR"
+    [[ "${RICE_DISABLE_BACKUPS:-0}" == "1" ]] ||
+        install -d -o "$TARGET_USER" -g "$TARGET_GROUP" "$BACKUP_ROOT"
 else
-    mkdir -p -- "$LOG_DIR" "$BACKUP_ROOT"
+    mkdir -p -- "$LOG_DIR"
+    [[ "${RICE_DISABLE_BACKUPS:-0}" == "1" ]] || mkdir -p -- "$BACKUP_ROOT"
 fi
 LOG_FILE="${LOG_FILE:-$LOG_DIR/install-$RUN_ID.log}"
 
@@ -175,6 +178,29 @@ require_gnome_session() {
         fail "gnome-extensions is unavailable. Run the package stage first."
 }
 
+is_chroot() {
+    if command -v systemd-detect-virt >/dev/null 2>&1 &&
+            systemd-detect-virt --chroot --quiet 2>/dev/null; then
+        return 0
+    fi
+
+    # In a chroot, /proc/1/root points at the host root while / points at the
+    # new root. Comparing device/inode pairs provides a portable fallback.
+    [[ -r /proc/1/root/. ]] || return 1
+    [[ "$(stat -Lc '%d:%i' / 2>/dev/null)" != \
+       "$(stat -Lc '%d:%i' /proc/1/root/. 2>/dev/null)" ]]
+}
+
+require_tty_context() {
+    case "${XDG_SESSION_TYPE:-tty}" in
+        tty) ;;
+        *) fail "This mode must run from a text TTY, not a ${XDG_SESSION_TYPE} session." ;;
+    esac
+    [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]] ||
+        fail "A graphical display is active. Switch to a text TTY before running this mode."
+    [[ -t 0 ]] || fail "This mode requires an interactive text TTY."
+}
+
 is_wsl() {
     [[ -n "${WSL_INTEROP:-}" || -n "${WSL_DISTRO_NAME:-}" ]] ||
         grep -qiE '(microsoft|wsl)' \
@@ -242,6 +268,10 @@ dconf_write() {
 
 backup_path() {
     local path="$1" relative=""
+    if [[ "${RICE_DISABLE_BACKUPS:-0}" == "1" ]]; then
+        log "Destructive mode: backup disabled for $path"
+        return 0
+    fi
     [[ -e "$path" || -L "$path" ]] || return 0
     case "$path" in
         "$TARGET_HOME"/*) relative="${path#"$TARGET_HOME"/}" ;;

@@ -18,10 +18,10 @@ main() {
 
     export RICE_INSTALL_MODE=wsl
     log "Starting Arch WSL configuration for $TARGET_USER."
-    bash "$SCRIPT_DIR/00-restore-home-directory.sh"
-    bash "$SCRIPT_DIR/01-install-packages.sh" --mode wsl
-    bash "$SCRIPT_DIR/02-restore-themes-and-configs.sh" --mode wsl
-    bash "$SCRIPT_DIR/03-setup-terminal.sh"
+    bash "$SCRIPT_DIR/01-restore-home-directory.sh"
+    bash "$SCRIPT_DIR/03-install-packages.sh" --mode wsl
+    bash "$SCRIPT_DIR/05-restore-themes-and-configs.sh" --mode wsl
+    bash "$SCRIPT_DIR/06-setup-terminal.sh"
 
     git config --global user.name "Ibrahim Hussain"
     git config --global user.email "ibrahimbeaconarion@gmail.com"
@@ -31,7 +31,7 @@ main() {
 
     log "WSL configuration complete."
     log "After WSL restarts with systemd, Local AI remains optional:"
-    log "  bash $SCRIPT_DIR/10-setup-local-ai-ollama-openwebui.sh"
+    log "  bash $SCRIPT_DIR/11-setup-local-ai-ollama-openwebui.sh"
 }
 
 if [[ "${RICE_SOURCE_ONLY:-0}" != "1" ]]; then

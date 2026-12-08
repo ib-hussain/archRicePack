@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Load the complete GNOME/application Dconf snapshot captured from the working
 # Ubuntu desktop. Extension code and final extension state are handled by stage
-# 04 immediately afterwards.
+# 08 immediately afterwards.
 
 set -Eeuo pipefail
 IFS=$'\n\t'

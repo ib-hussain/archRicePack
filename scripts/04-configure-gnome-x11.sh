@@ -24,7 +24,7 @@ while [[ $# -gt 0 ]]; do
             ;;
         --help|-h)
             cat <<'USAGE'
-Usage: 06-configure-gnome-x11.sh [--configure-only]
+Usage: 04-configure-gnome-x11.sh [--configure-only]
 
 Installs the Xorg packages, disables Wayland in GDM, and strictly verifies the
 GNOME 48 Xorg session supplied by the pinned Arch snapshot. A missing Xorg

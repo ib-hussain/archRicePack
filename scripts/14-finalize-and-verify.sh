@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Verify the final GNOME theme, keybinding, dock, and extension state.
+
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/00-common.sh"
@@ -10,7 +12,7 @@ log "Finalising installation."
 
 # Reconcile against the same inventories used by the installation stage. This
 # prevents the finaliser from reintroducing an outdated hard-coded subset.
-bash "$SCRIPT_DIR/04-setup-extensions.sh" --state-only
+bash "$SCRIPT_DIR/08-setup-extensions.sh" --state-only
 
 nautilus -q >/dev/null 2>&1 || true
 

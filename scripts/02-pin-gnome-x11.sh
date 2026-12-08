@@ -33,13 +33,16 @@ MODE="configure"
 
 usage() {
     cat <<'USAGE'
-Usage: 01-pin-gnome-x11.sh [--configure-only|--reconcile|--verify-only]
+Usage: 02-pin-gnome-x11.sh [--configure-only|--reconcile|--destructive-reconcile|--verify-only]
 
   --configure-only  Install the permanent snapshot policy. This fails if an
                     already-installed GNOME Shell is not version 48.
   --reconcile       Downgrade/upgrade the complete official-package system to
                     the coherent 2025/09/21 Arch snapshot, then lock it.
                     Run this from a TTY, rescue environment, or chroot.
+  --destructive-reconcile
+                    Delete packages absent from the pinned snapshot and the
+                    installed GNOME/X11 layer before rebuilding. No backups.
   --verify-only     Verify the installed policy and GNOME version without
                     changing anything.
 
@@ -55,6 +58,11 @@ while [[ $# -gt 0 ]]; do
             ;;
         --reconcile)
             MODE="reconcile"
+            shift
+            ;;
+        --destructive-reconcile)
+            MODE="destructive"
+            export RICE_DISABLE_BACKUPS=1
             shift
             ;;
         --verify-only)
@@ -160,7 +168,7 @@ bootstrap_snapshot_trust() {
     # this historical snapshot. Install the keyring from the same archive date
     # using its pinned SHA-256, then rebuild pacman's trust database solely from
     # that archived official keyring. Package signature checking remains on.
-    if [[ -d /etc/pacman.d/gnupg ]]; then
+    if [[ -d /etc/pacman.d/gnupg && "${RICE_DISABLE_BACKUPS:-0}" != "1" ]]; then
         run_root install -d -m700 "$(dirname -- "$keyring_backup")"
         run_root rm -rf -- "$keyring_backup"
         run_root cp -a -- /etc/pacman.d/gnupg "$keyring_backup"
@@ -183,6 +191,42 @@ bootstrap_snapshot_trust() {
         pacman --config "$BOOTSTRAP_CONFIG" -Syy --noconfirm \
             ca-certificates ca-certificates-utils ca-certificates-mozilla ||
         fail "The rebuilt snapshot keyring could not verify signed archive packages."
+}
+
+remove_desktop_for_rebuild() {
+    local package_name=""
+    local -a installed_desktop=()
+    local -a desktop_packages=(
+        gdm gnome-shell gnome-session mutter gnome-control-center
+        gnome-settings-daemon gnome-shell-extensions gnome-backgrounds
+        xorg-server xorg-server-common xorg-server-xephyr xorg-server-xnest
+        xorg-server-xvfb xorg-xwayland
+    )
+
+    for package_name in "${desktop_packages[@]}"; do
+        pacman -Q "$package_name" >/dev/null 2>&1 &&
+            installed_desktop+=("$package_name")
+    done
+    if ((${#installed_desktop[@]} > 0)); then
+        log "Destructive mode: removing the installed GNOME/X11 layer."
+        run_root pacman -Rdd --noconfirm "${installed_desktop[@]}" ||
+            fail "Could not remove the old GNOME/X11 layer."
+    fi
+}
+
+remove_packages_outside_snapshot() {
+    local -a foreign_packages=()
+
+    # The archive databases must be current before -Qqm can identify packages
+    # that have no counterpart in the pinned repository snapshot.
+    run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
+        pacman --config "$BOOTSTRAP_CONFIG" -Syy --noconfirm
+    mapfile -t foreign_packages < <(pacman --config "$BOOTSTRAP_CONFIG" -Qqm)
+    if ((${#foreign_packages[@]} > 0)); then
+        log "Destructive mode: deleting ${#foreign_packages[@]} packages absent from $SNAPSHOT_DATE."
+        run_root pacman -Rdd --noconfirm "${foreign_packages[@]}" ||
+            fail "Could not remove packages outside the pinned snapshot."
+    fi
 }
 
 reconcile_system() {
@@ -225,6 +269,21 @@ reconcile_system() {
         fail "Full snapshot reconciliation failed."
 }
 
+destructive_reconcile_system() {
+    require_tty_context
+    if have_systemd && systemctl is-active --quiet gdm.service; then
+        fail "GDM is running. Run: sudo systemctl isolate multi-user.target"
+    fi
+
+    bootstrap_snapshot_trust
+    remove_packages_outside_snapshot
+    remove_desktop_for_rebuild
+    log "Destructive mode: rebuilding all remaining official packages from $SNAPSHOT_DATE."
+    run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
+        pacman --config "$BOOTSTRAP_CONFIG" -Syyuu --noconfirm ||
+        fail "Destructive snapshot rebuild failed."
+}
+
 main() {
     require_arch
     require_command pacman
@@ -243,6 +302,12 @@ main() {
             reconcile_system
             install_permanent_policy
             verify_installed_policy
+            ;;
+        destructive)
+            destructive_reconcile_system
+            install_permanent_policy
+            # GNOME was intentionally removed and is installed by stage 03.
+            "$VERIFY_DEST"
             ;;
         configure)
             verify_installed_gnome

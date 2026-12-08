@@ -58,10 +58,10 @@ Do not downgrade GNOME while a graphical GNOME session is running.
    ./install-rice.sh --prepare-x11
    ```
 
-4. Reboot, select **GNOME on Xorg** in GDM, and run the normal installer:
+4. Reboot, select **GNOME on Xorg** in GDM, and run the user-session stage:
 
    ```bash
-   ./install-rice.sh
+   ./install-rice.sh --user-session
    ```
 
 The preparation stage performs a full `pacman -Syyuu` against the dated
@@ -73,6 +73,17 @@ contains `brltty 6.7` and no matching Python binding. Current Orca depends on
 the newer binding, while archived Orca 48.6 depends directly on archived
 `brltty`; the short controlled removal allows the next complete transaction to
 downgrade the pair together. The binding is not required by this rice.
+
+If an existing machine still has unsatisfied dependencies or packages that do
+not exist in the snapshot, use the explicitly destructive TTY path instead:
+
+```bash
+./install-rice.sh --destruct-build
+```
+
+It creates no backups. After confirmation, it removes every package absent
+from the snapshot and the installed top-level GNOME/X11 packages, then rebuilds
+the system from the pinned repositories and repository package inventories.
 
 Before any package downgrade, the stage installs the pinned
 `archlinux-keyring 20250807.1-1` package from the same snapshot, verifies its

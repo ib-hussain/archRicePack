@@ -36,7 +36,7 @@ declare -a FAILURES=()
 
 usage() {
     cat <<'USAGE'
-Usage: 04-setup-extensions.sh [--state-only]
+Usage: 08-setup-extensions.sh [--state-only]
 
 Reads configs/extensions/installed.txt and enabled.txt. Repository extension
 directories are copied locally; Arch-packaged extensions are supplied by the

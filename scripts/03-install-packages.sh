@@ -13,7 +13,7 @@ INSTALL_MODE="${RICE_INSTALL_MODE:-auto}"
 
 usage() {
     cat <<'USAGE'
-Usage: 01-install-packages.sh [--mode auto|desktop|wsl]
+Usage: 03-install-packages.sh [--mode auto|desktop|wsl]
 
 Desktop mode uses packages/rice-pacman-core.txt and requires the GNOME 48/X11
 snapshot policy. WSL mode uses only packages/wsl-pacman.txt and never installs
@@ -116,7 +116,7 @@ install_aur_packages() {
 mkdir -p -- "$TARGET_HOME/nano-backups"
 
 if [[ "$INSTALL_MODE" == "desktop" ]]; then
-    bash "$SCRIPT_DIR/01-pin-gnome-x11.sh" --verify-only
+    bash "$SCRIPT_DIR/02-pin-gnome-x11.sh" --verify-only
     install_official_packages "$REPO_ROOT/packages/rice-pacman-core.txt"
     install_aur_packages
 else

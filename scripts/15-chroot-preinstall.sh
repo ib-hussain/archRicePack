@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Install system-side components in arch-chroot and register the first-login
+# user-session continuation without running graphical commands in chroot.
+
 set -Eeuo pipefail
 IFS=$'\n\t'
 
@@ -21,7 +24,7 @@ export RICE_TARGET_USER="$REQUESTED_TARGET_USER"
 source "$SCRIPT_DIR/00-common.sh"
 
 if [[ "$EUID" -ne 0 ]]; then
-    fail "12-chroot-preinstall.sh must run as root inside arch-chroot."
+    fail "15-chroot-preinstall.sh must run as root inside arch-chroot."
 fi
 
 if ! id "$TARGET_USER" >/dev/null 2>&1; then
@@ -32,10 +35,10 @@ log "Starting archRicePack chroot-safe preinstall for user: $TARGET_USER"
 log "Target home: $TARGET_HOME"
 
 log "Restoring the captured home directory before package or desktop changes."
-as_target_user bash "$REPO_ROOT/scripts/00-restore-home-directory.sh"
+as_target_user bash "$REPO_ROOT/scripts/01-restore-home-directory.sh"
 
 log "Reconciling the complete base system to the GNOME 48/X11 Arch snapshot."
-bash "$REPO_ROOT/scripts/01-pin-gnome-x11.sh" --reconcile
+bash "$REPO_ROOT/scripts/02-pin-gnome-x11.sh" --reconcile
 
 copy_dir_root_to_user() {
     local src="$1"
@@ -66,8 +69,8 @@ copy_file_root_to_user() {
 }
 
 log "Installing the verified official and AUR desktop package inventories."
-as_target_user bash "$REPO_ROOT/scripts/01-install-packages.sh" --mode desktop
-bash "$REPO_ROOT/scripts/06-configure-gnome-x11.sh" --configure-only
+as_target_user bash "$REPO_ROOT/scripts/03-install-packages.sh" --mode desktop
+bash "$REPO_ROOT/scripts/04-configure-gnome-x11.sh" --configure-only
 
 log "Restoring user-side files that do not require a GNOME DBus session."
 

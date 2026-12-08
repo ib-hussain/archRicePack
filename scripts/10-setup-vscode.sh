@@ -8,7 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
     cat <<'USAGE'
-Usage: 09-setup-vscode.sh [options]
+Usage: 10-setup-vscode.sh [options]
 
 Options:
   --repair-profile  Back up and rebuild VS Code's Linux user-data profile

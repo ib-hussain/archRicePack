@@ -95,7 +95,7 @@ chmod 440 "/etc/sudoers.d/${USER_NAME}"
 # Restore the captured home tree before user-level package/configuration work.
 log "Restoring the captured Arch desktop home directory"
 su - "$USER_NAME" -c \
-    "RICE_TARGET_USER='$USER_NAME' bash '$REPO_ROOT/scripts/00-restore-home-directory.sh'"
+    "RICE_TARGET_USER='$USER_NAME' bash '$REPO_ROOT/scripts/01-restore-home-directory.sh'"
 
 # ----------------------------------------------------------
 # pyenv + Python — built AS the target user, never as root
@@ -112,8 +112,8 @@ log "pyenv sanity check: ${PYVER_CHECK}"
 # Hand off to user-phase script (they use sudo internally,
 # so they run as ibrahim, not root)
 # ----------------------------------------------------------
-log "Running scripts/06-wsl.sh"
-su - "$USER_NAME" -c "REPO_ROOT='$REPO_ROOT' bash '$REPO_ROOT/scripts/06-wsl.sh'"
+log "Running scripts/17-wsl.sh"
+su - "$USER_NAME" -c "REPO_ROOT='$REPO_ROOT' bash '$REPO_ROOT/scripts/17-wsl.sh'"
 
 
 log ""
@@ -128,4 +128,4 @@ log "  whoami                   # confirm it prints '${USER_NAME}'"
 log ""
 log "ONLY after that restart, with systemd confirmed active (systemctl status),"
 log "run this as ${USER_NAME} — it needs a live systemd to talk to:"
-log "  bash scripts/10-setup-local-ai-ollama-openwebui.sh"
+log "  bash scripts/11-setup-local-ai-ollama-openwebui.sh"

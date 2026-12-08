@@ -9,7 +9,7 @@ source "$SCRIPT_DIR/00-common.sh"
 
 reexec_as_target_user_if_root "$0" "$@"
 require_x11_session
-bash "$SCRIPT_DIR/01-pin-gnome-x11.sh" --verify-only
+bash "$SCRIPT_DIR/02-pin-gnome-x11.sh" --verify-only
 
 for package_name in \
     gnome-keyring \
