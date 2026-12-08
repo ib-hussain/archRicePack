@@ -18,3 +18,4 @@ temp.*
 **/secrets.toml
 **/.env
 **/.env.local
+arch_ubuntu_project_handoff.md
