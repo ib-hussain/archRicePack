@@ -1,9 +1,19 @@
-printf '\n--- System and chroot ---\n'
-cat /etc/os-release
-findmnt /
-printf '\n--- Relevant installed packages ---\n'
-pacman -Q | grep -E '^(gcc-libs|libgcc|libstdc\+\+|libasan|libatomic|libgfortran|libgomp|liblsan|libobjc|libquadmath|libtsan|libubsan|openssl|openssl-3|pacman|libmakepkg-dropins|linux-firmware[^ ]*) '
-printf '\n--- Package dependency consistency ---\n'
-pacman -Dk
-printf '\n--- Runtime file ownership ---\n'
-pacman -Qo /usr/lib/libgcc_s.so.1 /usr/lib/libstdc++.so.6 /usr/lib/libcrypto.so.3 /usr/share/makepkg/reproducible/python.sh
+packages_to_retire=()
+
+for package in \
+  libasan libatomic libgcc libgfortran libgomp liblsan \
+  libobjc libquadmath libstdc++ libtsan libubsan \
+  openssl-3 libmakepkg-dropins
+do
+  if pacman -Q "$package" >/dev/null 2>&1; then
+    packages_to_retire+=("$package")
+  fi
+done
+
+printf 'Package records selected for retirement:\n'
+printf '  %s\n' "${packages_to_retire[@]}"
+
+if ((${#packages_to_retire[@]})); then
+  pacman -Rdd --dbonly --noscriptlet --noconfirm \
+    "${packages_to_retire[@]}"
+fi
