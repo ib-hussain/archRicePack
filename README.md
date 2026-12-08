@@ -116,19 +116,29 @@ Passwords are set interactively in chroot. After the first boot, log into
 | `sudo ./install-rice.sh --chroot` | `arch-chroot`, or a TTY when not chrooted | Chroot preinstall; outside chroot, verify completed work and continue it |
 | `./install-rice.sh --user-session` | Logged-in GNOME 48 X11 terminal | Apply personal files, dconf, extensions, editor, and desktop settings |
 | `./install-rice.sh --prepare-x11` | Interactive text TTY | Reconcile the snapshot and prepare GNOME 48/X11 |
-| `./install-rice.sh --destruct-build` | Interactive text TTY | No backups; delete incompatible packages and rebuild GNOME 48/X11 |
+| `./install-rice.sh --destruct-build` | Interactive text TTY | No backups; retire incompatible packages and rebuild GNOME 48/X11 |
 
 These are the only four public installer modes. Running `install-rice.sh`
 without one of them prints help instead of guessing the environment. The
 default target user is `ibrahim`; `--target-user NAME` can override it.
 
-`--destruct-build` is deliberately irreversible. It deletes every installed
-package absent from the 2025-09-21 repositories, removes the existing top-level
-GNOME/X11 stack with dependency checks bypassed, then immediately reconciles
-the remaining official system and reinstalls the repository inventories. It
-does not create configuration, pacman-policy, or keyring backups. It requires
-the exact confirmation `DESTROY AND REBUILD` unless
+`--destruct-build` is deliberately irreversible. It retires every installed
+package absent from the 2025-09-21 repositories, atomically replaces the
+system runtime and GNOME/X11 stack, then reinstalls the repository inventories.
+Foreign package records are removed first while their files remain available;
+the complete snapshot transaction overwrites runtime files before unowned
+foreign files are deleted. This prevents the `libgcc`/`libstdc++` package split
+from breaking `sudo`, `systemd`, `kmod`, and `bsdtar` mid-transition. It does
+not create configuration, pacman-policy, or keyring backups. It requires the
+exact confirmation `DESTROY AND REBUILD` unless
 `RICE_DESTRUCT_CONFIRMED=1` is explicitly set.
+
+If an older destructive run was interrupted after the GCC runtime disappeared,
+the installer detects it. Because `sudo` is already unusable in that state,
+log in directly as root on a TTY (or enter the installation through
+`arch-chroot`) and run the same `--destruct-build` command. Root is retained
+only for the runtime repair; later user-owned and AUR work still runs as
+`ibrahim`.
 
 The separate Arch WSL entry point remains:
 

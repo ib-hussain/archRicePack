@@ -81,9 +81,27 @@ not exist in the snapshot, use the explicitly destructive TTY path instead:
 ./install-rice.sh --destruct-build
 ```
 
-It creates no backups. After confirmation, it removes every package absent
-from the snapshot and the installed top-level GNOME/X11 packages, then rebuilds
-the system from the pinned repositories and repository package inventories.
+It creates no backups. After confirmation, it retires every package absent
+from the snapshot without deleting its runtime files first, then atomically
+replaces the runtime and GNOME/X11 packages from the pinned repositories.
+Unowned files from retired packages are deleted only after the complete
+snapshot transaction succeeds.
+
+### Interrupted destructive transition
+
+Older revisions physically removed current Arch's split `libgcc` and
+`libstdc++` packages before the 2025 snapshot's combined `gcc-libs` package was
+installed. That leaves `sudo`, `systemd`, `kmod`, and `bsdtar` unable to start.
+The current installer detects those missing libraries and can repair them, but
+it must be launched directly as root because `sudo` is already broken:
+
+```bash
+cd /home/ibrahim/archRicePack
+./install-rice.sh --destruct-build --target-user ibrahim
+```
+
+Use a root TTY login or `arch-chroot`; do not prefix this recovery invocation
+with `sudo`.
 
 Before any package downgrade, the stage installs the pinned
 `archlinux-keyring 20250807.1-1` package from the same snapshot, verifies its

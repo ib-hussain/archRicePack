@@ -22,6 +22,7 @@ readonly VERIFY_SOURCE="$PACMAN_SOURCE_DIR/verify-x11-snapshot"
 readonly HOOK_SOURCE="$PACMAN_SOURCE_DIR/00-archrice-x11-snapshot.hook"
 readonly VERIFY_DEST="/usr/local/lib/archRicePack/verify-x11-snapshot"
 readonly HOOK_DEST="/etc/pacman.d/hooks/00-archrice-x11-snapshot.hook"
+FOREIGN_FILE_MANIFEST=""
 # These packages existed in current Arch repositories after the selected
 # snapshot, but have no matching package in the 2025-09-21 archive. They
 # cannot coexist with the archived version of their dependency stack.
@@ -184,38 +185,24 @@ bootstrap_snapshot_trust() {
     run_root pacman-key --init
     run_root pacman-key --populate archlinux
 
-    # Perform a small signed transaction before the 700-package reconciliation
-    # so a trust problem fails early and clearly.
+    # Downloading verifies repository metadata and package signatures without
+    # running package hooks against a system that may be halfway through a
+    # runtime-library transition.
     log "Verifying snapshot signatures with the certificate packages."
     run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
-        pacman --config "$BOOTSTRAP_CONFIG" -Syy --noconfirm \
+        pacman --config "$BOOTSTRAP_CONFIG" -Syyw --noconfirm \
             ca-certificates ca-certificates-utils ca-certificates-mozilla ||
         fail "The rebuilt snapshot keyring could not verify signed archive packages."
 }
 
-remove_desktop_for_rebuild() {
-    local package_name=""
-    local -a installed_desktop=()
-    local -a desktop_packages=(
-        gdm gnome-shell gnome-session mutter gnome-control-center
-        gnome-settings-daemon gnome-shell-extensions gnome-backgrounds
-        xorg-server xorg-server-common xorg-server-xephyr xorg-server-xnest
-        xorg-server-xvfb xorg-xwayland
-    )
-
-    for package_name in "${desktop_packages[@]}"; do
-        pacman -Q "$package_name" >/dev/null 2>&1 &&
-            installed_desktop+=("$package_name")
-    done
-    if ((${#installed_desktop[@]} > 0)); then
-        log "Destructive mode: removing the installed GNOME/X11 layer."
-        run_root pacman -Rdd --noconfirm "${installed_desktop[@]}" ||
-            fail "Could not remove the old GNOME/X11 layer."
-    fi
-}
-
 remove_packages_outside_snapshot() {
+    local package_name=""
     local -a foreign_packages=()
+
+    # This is a recovery journal, not a backup. It survives an interrupted
+    # transaction so a later run can remove files whose package records were
+    # already retired successfully.
+    FOREIGN_FILE_MANIFEST="$STATE_DIR/destructive-foreign-files.pending"
 
     # The archive databases must be current before -Qqm can identify packages
     # that have no counterpart in the pinned repository snapshot.
@@ -223,10 +210,53 @@ remove_packages_outside_snapshot() {
         pacman --config "$BOOTSTRAP_CONFIG" -Syy --noconfirm
     mapfile -t foreign_packages < <(pacman --config "$BOOTSTRAP_CONFIG" -Qqm)
     if ((${#foreign_packages[@]} > 0)); then
-        log "Destructive mode: deleting ${#foreign_packages[@]} packages absent from $SNAPSHOT_DATE."
-        run_root pacman -Rdd --noconfirm "${foreign_packages[@]}" ||
-            fail "Could not remove packages outside the pinned snapshot."
+        for package_name in "${foreign_packages[@]}"; do
+            pacman -Qql "$package_name" 2>/dev/null || true
+        done | awk '/^\/?usr\// { if ($0 !~ /^\//) print "/" $0; else print }' \
+            | sort -u >"$FOREIGN_FILE_MANIFEST"
+
+        # Never delete runtime files before their archived provider is in the
+        # same transaction. In current Arch, libgcc/libstdc++ are separate
+        # packages; in the 2025 snapshot, gcc-libs owns those same files.
+        # A physical -Rdd here removes libgcc_s.so.1 and libstdc++.so.6, which
+        # immediately breaks sudo, systemd, kmod, bsdtar and initramfs hooks.
+        log "Destructive mode: retiring ${#foreign_packages[@]} non-snapshot package records while preserving their files."
+        run_root pacman -Rdd --dbonly --noscriptlet --noconfirm \
+            "${foreign_packages[@]}" ||
+            fail "Could not retire packages outside the pinned snapshot."
     fi
+}
+
+clean_retired_package_files() {
+    local path=""
+    local removed=0
+
+    [[ -n "$FOREIGN_FILE_MANIFEST" && -f "$FOREIGN_FILE_MANIFEST" ]] || return 0
+    while IFS= read -r path; do
+        [[ "$path" == /usr/* ]] || continue
+        [[ -f "$path" || -L "$path" ]] || continue
+        if ! pacman -Qo -- "$path" >/dev/null 2>&1; then
+            run_root rm -f -- "$path"
+            removed=$((removed + 1))
+        fi
+    done <"$FOREIGN_FILE_MANIFEST"
+    log "Destructive mode: removed $removed unowned files left by retired packages."
+    run_root rm -f -- "$FOREIGN_FILE_MANIFEST"
+}
+
+install_snapshot_foundation() {
+    local -a foundation=(
+        base pacman glibc gcc-libs
+        systemd systemd-libs
+        util-linux util-linux-libs
+        kmod libarchive sudo
+    )
+
+    log "Destructive mode: atomically installing the snapshot runtime foundation and reconciling official packages."
+    run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
+        pacman --config "$BOOTSTRAP_CONFIG" -Syyuu --noconfirm \
+            --overwrite '*' "${foundation[@]}" ||
+        fail "Destructive snapshot rebuild failed."
 }
 
 reconcile_system() {
@@ -277,11 +307,8 @@ destructive_reconcile_system() {
 
     bootstrap_snapshot_trust
     remove_packages_outside_snapshot
-    remove_desktop_for_rebuild
-    log "Destructive mode: rebuilding all remaining official packages from $SNAPSHOT_DATE."
-    run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
-        pacman --config "$BOOTSTRAP_CONFIG" -Syyuu --noconfirm ||
-        fail "Destructive snapshot rebuild failed."
+    install_snapshot_foundation
+    clean_retired_package_files
 }
 
 main() {

@@ -28,7 +28,7 @@ Usage (choose exactly one mode):
 
   ./install-rice.sh --destruct-build
       From a text TTY, make no backups, delete packages outside the pinned
-      snapshot, remove the old GNOME/X11 layer, and rebuild the required stack.
+      snapshot, replace the old GNOME/X11 layer, and rebuild the required stack.
 
 Optional:
   --target-user NAME         Override the default target user (ibrahim).
@@ -73,8 +73,10 @@ export ROOT_DIR RICE_TARGET_USER="$REQUESTED_TARGET_USER"
 source "$ROOT_DIR/scripts/00-common.sh"
 
 if [[ "$EUID" -eq 0 ]]; then
-    if [[ "$MODE" != "chroot" ]] || ! is_chroot; then
-        reexec_as_target_user_if_root "$ROOT_DIR/install-rice.sh" "${ORIGINAL_ARGS[@]}"
+    if [[ "$MODE" != "destruct-build" ]]; then
+        if [[ "$MODE" != "chroot" ]] || ! is_chroot; then
+            reexec_as_target_user_if_root "$ROOT_DIR/install-rice.sh" "${ORIGINAL_ARGS[@]}"
+        fi
     fi
 fi
 
@@ -86,14 +88,35 @@ log "Target user: $TARGET_USER"
 log "Log file: $LOG_FILE"
 log "============================================================"
 
+runtime_foundation_healthy() {
+    [[ -e /usr/lib/libgcc_s.so.1 && -e /usr/lib/libstdc++.so.6 ]]
+}
+
 run_tty_build() {
     local policy_mode="$1"
+    local policy_complete=0
 
     require_tty_context
+
+    # A previously interrupted destructive run may have physically removed
+    # the split libgcc/libstdc++ packages. In that state sudo and runuser can no
+    # longer be trusted. A root TTY invocation repairs the package foundation
+    # first; only then is target-user work resumed.
+    if [[ "$policy_mode" == "--destructive-reconcile" ]] &&
+            ! runtime_foundation_healthy; then
+        [[ "$EUID" -eq 0 ]] ||
+            fail "The GCC runtime is already damaged. Log in as root on a TTY (or use arch-chroot) and rerun ./install-rice.sh --destruct-build."
+        log "Detected an interrupted destructive transition; repairing the runtime foundation as root first."
+        bash "$ROOT_DIR/scripts/02-pin-gnome-x11.sh" --destructive-reconcile
+        policy_complete=1
+    fi
+
     log "Restoring the captured home directory before system changes."
     bash "$ROOT_DIR/scripts/01-restore-home-directory.sh"
 
-    if [[ "$policy_mode" == "continue" ]]; then
+    if [[ "$policy_complete" == "1" ]]; then
+        log "Snapshot policy reconciliation already completed during runtime recovery."
+    elif [[ "$policy_mode" == "continue" ]]; then
         if bash "$ROOT_DIR/scripts/02-pin-gnome-x11.sh" --verify-only; then
             log "Pinned GNOME/X11 policy is already complete; continuing with package verification."
         else
