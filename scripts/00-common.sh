@@ -51,18 +51,34 @@ LOG_DIR="$STATE_DIR/logs"
 BACKUP_ROOT="${RICE_BACKUP_ROOT:-$STATE_DIR/backups/$RUN_ID}"
 
 if [[ "$EUID" -eq 0 ]]; then
-    install -d -o "$TARGET_USER" -g "$TARGET_GROUP" "$LOG_DIR"
-    [[ "${RICE_DISABLE_BACKUPS:-0}" == "1" ]] ||
-        install -d -o "$TARGET_USER" -g "$TARGET_GROUP" "$BACKUP_ROOT"
+    # Create every shared state level explicitly. GNU install only guarantees
+    # the requested owner on named destinations, so an implicit intermediate
+    # "backups" directory can otherwise remain root-owned and block the user
+    # subprocess from creating its run directory.
+    install -d -o "$TARGET_USER" -g "$TARGET_GROUP" \
+        "$TARGET_HOME/.local" "$USER_STATE_HOME" "$STATE_DIR" "$LOG_DIR"
+    if [[ "${RICE_DISABLE_BACKUPS:-0}" != "1" ]]; then
+        install -d -o "$TARGET_USER" -g "$TARGET_GROUP" \
+            "$STATE_DIR/backups" "$BACKUP_ROOT"
+    fi
 else
     mkdir -p -- "$LOG_DIR"
     [[ "${RICE_DISABLE_BACKUPS:-0}" == "1" ]] || mkdir -p -- "$BACKUP_ROOT"
 fi
 LOG_FILE="${LOG_FILE:-$LOG_DIR/install-$RUN_ID.log}"
 
+if [[ "$EUID" -eq 0 ]]; then
+    touch -- "$LOG_FILE"
+    chown "$TARGET_USER:$TARGET_GROUP" "$LOG_FILE"
+    chmod u+rw,go+r "$LOG_FILE"
+else
+    touch -- "$LOG_FILE"
+fi
+
 export REPO_ROOT PROJECT_NAME RUN_ID TARGET_USER TARGET_GROUP TARGET_HOME
 export STATE_DIR LOG_DIR BACKUP_ROOT LOG_FILE
 export RICE_TARGET_USER="$TARGET_USER" RICE_TARGET_HOME="$TARGET_HOME"
+export RICE_RUN_ID="$RUN_ID" RICE_BACKUP_ROOT="$BACKUP_ROOT"
 
 timestamp() { date '+%Y-%m-%d %H:%M:%S'; }
 log() { printf '%s [INFO] %s\n' "$(timestamp)" "$*" | tee -a "$LOG_FILE"; }
@@ -121,10 +137,14 @@ run_root() {
 
 as_target_user() {
     if [[ "$EUID" -eq 0 ]]; then
-        runuser -u "$TARGET_USER" -- env \
+        runuser -u "$TARGET_USER" -- env -C "$REPO_ROOT" \
             HOME="$TARGET_HOME" USER="$TARGET_USER" LOGNAME="$TARGET_USER" \
             PATH="/usr/local/sbin:/usr/local/bin:/usr/bin:/bin:$TARGET_HOME/.local/bin" \
-            RICE_TARGET_USER="$TARGET_USER" "$@"
+            ROOT_DIR="$REPO_ROOT" REPO_ROOT="$REPO_ROOT" \
+            RICE_TARGET_USER="$TARGET_USER" RICE_TARGET_HOME="$TARGET_HOME" \
+            RICE_RUN_ID="$RUN_ID" RICE_BACKUP_ROOT="$BACKUP_ROOT" \
+            RICE_DISABLE_BACKUPS="${RICE_DISABLE_BACKUPS:-0}" \
+            LOG_FILE="$LOG_FILE" "$@"
     else
         "$@"
     fi
@@ -140,10 +160,14 @@ reexec_as_target_user_if_root() {
     runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$uid}"
     bus_address="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$runtime_dir/bus}"
     log "Re-running $(basename -- "$script_path") as $TARGET_USER instead of root."
-    exec runuser -u "$TARGET_USER" -- env \
+    exec runuser -u "$TARGET_USER" -- env -C "$(dirname -- "$script_path")" \
         HOME="$TARGET_HOME" USER="$TARGET_USER" LOGNAME="$TARGET_USER" \
         XDG_RUNTIME_DIR="$runtime_dir" DBUS_SESSION_BUS_ADDRESS="$bus_address" \
-        RICE_TARGET_USER="$TARGET_USER" RICE_RUN_ID="$RUN_ID" \
+        ROOT_DIR="$REPO_ROOT" REPO_ROOT="$REPO_ROOT" \
+        RICE_TARGET_USER="$TARGET_USER" RICE_TARGET_HOME="$TARGET_HOME" \
+        RICE_RUN_ID="$RUN_ID" RICE_BACKUP_ROOT="$BACKUP_ROOT" \
+        RICE_DISABLE_BACKUPS="${RICE_DISABLE_BACKUPS:-0}" \
+        LOG_FILE="$LOG_FILE" \
         bash "$script_path" "$@"
 }
 

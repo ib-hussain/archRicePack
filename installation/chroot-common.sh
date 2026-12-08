@@ -6,6 +6,7 @@ IFS=$'\n\t'
 
 [[ "$EUID" -eq 0 ]] || { printf 'chroot-common: run inside arch-chroot as root\n' >&2; exit 1; }
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 readonly BOOT_MODE="${RICE_BOOT_MODE:?RICE_BOOT_MODE must be bios or uefi}"
 readonly DISK="${RICE_INSTALL_DISK:-/dev/sda}"
 readonly USER_NAME="${RICE_TARGET_USER:-ibrahim}"
@@ -13,7 +14,7 @@ readonly HOST_NAME="${RICE_HOSTNAME:-ibLaptop}"
 readonly TIMEZONE="${RICE_TIMEZONE:-Asia/Karachi}"
 readonly LOCALE="${RICE_LOCALE:-en_US.UTF-8}"
 readonly PYTHON_VERSION="${RICE_PYTHON_VERSION:-3.12.7}"
-readonly SOURCE_REPO="/root/archRicePack"
+readonly SOURCE_REPO="${RICE_SOURCE_REPO:-$(cd -- "$SCRIPT_DIR/.." && pwd)}"
 readonly USER_REPO="/home/$USER_NAME/archRicePack"
 
 fail() { printf 'chroot-common: %s\n' "$*" >&2; exit 1; }
@@ -56,8 +57,10 @@ EOF
 chmod 0440 "/etc/sudoers.d/$USER_NAME"
 visudo -cf "/etc/sudoers.d/$USER_NAME" >/dev/null || fail "invalid sudoers policy"
 
-rm -rf -- "$USER_REPO"
-cp -a -- "$SOURCE_REPO" "$USER_REPO"
+if [[ "$(readlink -f -- "$SOURCE_REPO")" != "$(readlink -m -- "$USER_REPO")" ]]; then
+    rm -rf -- "$USER_REPO"
+    cp -a -- "$SOURCE_REPO" "$USER_REPO"
+fi
 chown -R "$USER_NAME:$(id -gn "$USER_NAME")" "$USER_REPO"
 chmod +x "$USER_REPO/install-rice.sh" "$USER_REPO/installation/"*.sh "$USER_REPO/scripts/"*.sh
 

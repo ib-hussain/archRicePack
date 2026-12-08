@@ -31,6 +31,41 @@ if ! id "$TARGET_USER" >/dev/null 2>&1; then
     fail "Target user does not exist: $TARGET_USER"
 fi
 
+target_can_read_repo() {
+    runuser -u "$TARGET_USER" -- env -C "$TARGET_HOME" \
+        test -r "$REPO_ROOT/scripts/01-restore-home-directory.sh"
+}
+
+stage_accessible_repo() {
+    local target_repo="$TARGET_HOME/archRicePack"
+    local source_repo="$REPO_ROOT"
+
+    if target_can_read_repo; then
+        return 0
+    fi
+
+    [[ "$target_repo" == "$TARGET_HOME/archRicePack" ]] ||
+        fail "Refusing an unexpected chroot repository destination: $target_repo"
+    if [[ "$source_repo" != "$target_repo" ]]; then
+        log "Repository is not accessible to $TARGET_USER; staging it at $target_repo."
+        rm -rf -- "$target_repo"
+        cp -a -- "$source_repo" "$target_repo"
+    fi
+
+    chown -R "$TARGET_USER:$TARGET_GROUP" "$target_repo"
+    find "$target_repo" -type d -exec chmod u+rwx {} +
+    chmod u+rx "$target_repo/install-rice.sh" \
+        "$target_repo/installation/"*.sh "$target_repo/scripts/"*.sh
+
+    REPO_ROOT="$target_repo"
+    ROOT_DIR="$target_repo"
+    export REPO_ROOT ROOT_DIR
+    target_can_read_repo ||
+        fail "The staged repository is still inaccessible to $TARGET_USER: $target_repo"
+}
+
+stage_accessible_repo
+
 log "Starting archRicePack chroot-safe preinstall for user: $TARGET_USER"
 log "Target home: $TARGET_HOME"
 
