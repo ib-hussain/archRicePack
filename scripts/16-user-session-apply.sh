@@ -14,6 +14,7 @@ log "Starting archRicePack GNOME user-session stage."
 
 STEPS=(
     "01-restore-home-directory.sh"
+    "17-trust-desktop-launchers.sh"
     "05-restore-themes-and-configs.sh"
     "06-setup-terminal.sh"
     "07-load-dconf-settings.sh"
