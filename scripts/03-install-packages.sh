@@ -82,7 +82,16 @@ install_official_packages() {
 
     read_package_file "$source_file" packages
     log "Installing ${#packages[@]} official packages for $INSTALL_MODE mode."
-    run_root pacman -S --needed --noconfirm "${packages[@]}"
+    if [[ "$INSTALL_MODE" == "desktop" ]]; then
+        # The permanent policy ignores GNOME packages to protect the installed
+        # desktop. The bootstrap config uses the same dated repositories without
+        # those ignores, so required GNOME dependencies can be installed. The
+        # normal transaction hook still verifies the permanent policy.
+        run_root pacman --config "$REPO_ROOT/configs/pacman/pacman-bootstrap.conf" \
+            -S --needed --noconfirm "${packages[@]}"
+    else
+        run_root pacman -S --needed --noconfirm "${packages[@]}"
+    fi
 
     for package_name in "${packages[@]}"; do
         pacman -Q "$package_name" >/dev/null 2>&1 || missing+=("$package_name")
