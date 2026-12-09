@@ -30,6 +30,7 @@ import { binGicon, createIcon, DockView } from "./dockView.js";
 import { FrameTicker } from "./frameTicker.js";
 import { CSS, DockModel, hitTest } from "./model.js";
 import { SignalManager } from "./signalManager.js";
+import { optionalSettings } from "./optionalSettings.js";
 import { TrashMonitor } from "./trash.js";
 /** What `.dock` covers above the bottom edge: `bottom: 20px; height: 60px`. Maximised windows stop at its top edge. */
 const RESERVED_HEIGHT = CSS.dockBottom + CSS.dockHeight;
@@ -79,13 +80,8 @@ export class Dock {
         this.modelScale = scale;
         this.model = new DockModel({ scale });
         this.overviewActive = Main.overview.visible;
-        try {
-            this.ubuntuSettings = Gio.Settings.new(UBUNTU_SETTINGS);
-        }
-        catch {
-            // Allow installation on systems without Ubuntu Dock and use its stock defaults.
-            this.ubuntuSettings = null;
-        }
+        this.ubuntuSettings = optionalSettings(Gio, UBUNTU_SETTINGS,
+            ["pressure-threshold", "require-pressure-to-show", "show-delay", "hide-delay", "animation-time"]);
         this.view = new DockView({
             onPointer: () => this.wake(),
             onPress: (event) => this.onPress(event),
