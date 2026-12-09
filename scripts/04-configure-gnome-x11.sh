@@ -126,7 +126,13 @@ done
 
 REPORT_DIR="$STATE_DIR/reports"
 REPORT_FILE="$REPORT_DIR/x11-$RUN_ID.txt"
-mkdir -p -- "$REPORT_DIR"
+if [[ "$EUID" -eq 0 ]]; then
+    # This stage also runs in chroot as root; later session stages must be able
+    # to create reports in the same directory as the normal desktop user.
+    install -d -o "$TARGET_USER" -g "$TARGET_GROUP" "$REPORT_DIR"
+else
+    mkdir -p -- "$REPORT_DIR"
+fi
 
 {
     printf 'required_gnome_major=%s\n' "$EXPECTED_GNOME_MAJOR"
@@ -138,6 +144,10 @@ mkdir -p -- "$REPORT_DIR"
     printf 'gnome_xorg_session=%s\n' "$GNOME_XORG_SESSION"
     printf 'current_session_type=%s\n' "${XDG_SESSION_TYPE:-not-running}"
 } >"$REPORT_FILE"
+
+if [[ "$EUID" -eq 0 ]]; then
+    chown "$TARGET_USER:$TARGET_GROUP" "$REPORT_FILE"
+fi
 
 log "Verified GNOME $EXPECTED_GNOME_MAJOR Xorg session: $GNOME_XORG_SESSION"
 if [[ -n "${XDG_SESSION_TYPE:-}" && "$XDG_SESSION_TYPE" != "x11" && "$XDG_SESSION_TYPE" != "tty" ]]; then
