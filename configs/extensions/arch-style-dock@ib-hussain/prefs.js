@@ -1,3 +1,4 @@
+/** Adwaita preferences bind directly to GSettings; the dock listens for changes while running. */
 import Adw from "gi://Adw";
 import Gio from "gi://Gio";
 import { ExtensionPreferences } from "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js";
@@ -43,6 +44,7 @@ export default class MacosDockPreferences extends ExtensionPreferences {
     async fillPreferencesWindow(window) {
         const settings = this.getSettings();
         this.settings = settings;
+        // Release both the settings reference and the window signal when the preferences window closes.
         let closeId = 0;
         closeId = this.signals.connect(window, "close-request", () => {
             this.settings = null;
@@ -54,6 +56,7 @@ export default class MacosDockPreferences extends ExtensionPreferences {
             icon_name: "preferences-system-symbolic",
         });
         window.add(page);
+        // An empty image path selects the packaged logo; Gio.Settings keeps entry and dock in sync.
         const contents = this.group(settings, "Contents", "What the dock shows", CONTENT_ROWS);
         const iconPath = new Adw.EntryRow({ title: "Show Apps icon path (blank uses media/logo.png)" });
         settings.bind("show-apps-icon-path", iconPath, "text", Gio.SettingsBindFlags.DEFAULT);
@@ -68,6 +71,7 @@ export default class MacosDockPreferences extends ExtensionPreferences {
         page.add(about);
     }
     group(settings, title, description, rows) {
+        // All switches use the same boolean binding; the rows above provide their displayed copy.
         const group = new Adw.PreferencesGroup({ title, description });
         for (const { key, title: rowTitle, subtitle } of rows) {
             const row = new Adw.SwitchRow({ title: rowTitle, subtitle });

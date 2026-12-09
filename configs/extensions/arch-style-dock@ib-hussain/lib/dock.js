@@ -10,8 +10,8 @@
  *             dock actor, a motion while something is hovered, a transition still running, a change of what is listed.
  *             There is no timeout and no polling.
  *   clicks    A press and a release on the same item (the page has no clicks; this is what a desktop dock adds).
- *   chrome    The dock is shell chrome above the windows. It is hidden in the overview and over a fullscreen window, and
- *             it reserves the strip it stands in, so that maximised windows stop above it.
+ *   chrome    The dock is shell chrome above windows. In the overview the same actor moves into the overview group;
+ *             fullscreen hides it. A strut reserves its strip only when requested and auto-hide is off.
  *   content   What is listed (appSource.ts) and whether the Bin is full (trash.ts).
  *
  * The class is built by `enable()` and torn down by `destroy()` in `disable()`; nothing is left behind by either.
@@ -29,8 +29,8 @@ import { DockMenu } from "./contextMenu.js";
 import { binGicon, createIcon, DockView } from "./dockView.js";
 import { FrameTicker } from "./frameTicker.js";
 import { CSS, DockModel, hitTest } from "./model.js";
-import { SignalManager } from "./signalManager.js";
 import { optionalSettings } from "./optionalSettings.js";
+import { SignalManager } from "./signalManager.js";
 import { TrashMonitor } from "./trash.js";
 /** What `.dock` covers above the bottom edge: `bottom: 20px; height: 60px`. Maximised windows stop at its top edge. */
 const RESERVED_HEIGHT = CSS.dockBottom + CSS.dockHeight;
@@ -80,15 +80,20 @@ export class Dock {
         this.modelScale = scale;
         this.model = new DockModel({ scale });
         this.overviewActive = Main.overview.visible;
-        this.ubuntuSettings = optionalSettings(Gio, UBUNTU_SETTINGS,
-            ["pressure-threshold", "require-pressure-to-show", "show-delay", "hide-delay", "animation-time"]);
+        this.ubuntuSettings = optionalSettings(Gio, UBUNTU_SETTINGS, [
+            "pressure-threshold",
+            "require-pressure-to-show",
+            "show-delay",
+            "hide-delay",
+            "animation-time",
+        ]);
         this.view = new DockView({
             onPointer: () => this.wake(),
             onPress: (event) => this.onPress(event),
             onRelease: (event) => this.onRelease(event),
         }, scale);
-        // GNOME Shell maintains the input region for chrome actors on X11.
-        // Fullscreen is handled here (updateVisibility), together with the overview.
+        // GNOME Shell maintains the input region for chrome on X11. Fullscreen is
+        // handled here together with overview, not through trackFullscreen.
         Main.layoutManager.addChrome(this.view.root, {
             affectsStruts: false,
             trackFullscreen: false,

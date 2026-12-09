@@ -10,22 +10,20 @@ import * as BoxPointer from "resource:///org/gnome/shell/ui/boxpointer.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import * as PopupMenu from "resource:///org/gnome/shell/ui/popupMenu.js";
 import { SignalManager } from "./signalManager.js";
+// GNOME 51 replaced the positional PopupAnimation argument with options.
 const shellMajor = Number.parseInt(Config.PACKAGE_VERSION.split(".")[0], 10);
-
 function openMenu(menu) {
     if (shellMajor >= 51)
         menu.open({ animate: true });
     else
         menu.open(BoxPointer.PopupAnimation.FULL);
 }
-
 function closeMenu(menu) {
     if (shellMajor >= 51)
         menu.close({ animate: false });
     else
         menu.close(BoxPointer.PopupAnimation.NONE);
 }
-
 export class DockMenu {
     openBin;
     onClosed;

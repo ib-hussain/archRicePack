@@ -158,7 +158,7 @@ export class DockView {
     setRevealed(revealed, animate = true, duration = CSS.liTransitionMs) {
         this.root.remove_all_transitions();
         const translation_y = revealed ? 0 : STRIP_HEIGHT;
-        if (animate)
+        if (animate && this.root.get_stage())
             // GJS accepts the GObject property spelling; @girs currently types the ease() key as translationY.
             this.root.ease({
                 translation_y,
@@ -345,14 +345,18 @@ export class DockView {
     }
     syncDot(item, wanted) {
         if (wanted && !item.dot) {
-            const dot = new St.DrawingArea({
+            // A native rounded St background stays crisp at five pixels; the Cairo
+            // texture on X11 sometimes appeared as several faint spots when scaled.
+            const dot = new St.Widget({
                 style_class: "macos-dock-dot",
                 reactive: false,
                 visible: false,
             });
-            this.signals.connect(dot, "repaint", () => drawDot(dot));
             this.root.add_child(dot);
             item.dot = dot;
+            // The placement cache belongs to the actor. A stopped app destroys the
+            // old dot, and the replacement needs its box even if geometry is identical.
+            item.dotPlacement = new RectPlacement();
         }
         else if (!wanted && item.dot) {
             this.signals.disconnectSource(item.dot);
@@ -427,15 +431,6 @@ export function createIcon(entry, binIsFull, showAppsIcon) {
                 style_class: "macos-dock-icon",
             });
     }
-}
-/** Paint the running-app indicator: a 5px semi-transparent white circle. */
-function drawDot(area) {
-    const cr = area.get_context();
-    const r = CSS.dotSize / 2;
-    cr.setSourceRGBA(1, 1, 1, 0.5);
-    cr.arc(r, r, r, 0, 2 * Math.PI);
-    cr.fill();
-    cr.$dispose();
 }
 /** Paint the tooltip's downward-pointing 20x10 triangular arrow. */
 function drawArrow(area) {
