@@ -155,35 +155,43 @@ bootstrap_snapshot_trust() {
     local keyring_temp_dir=""
     local keyring_package=""
     local keyring_backup="$BACKUP_ROOT/external/etc/pacman.d/gnupg"
+    local installed_keyring=""
 
     require_command pacman-key
-    keyring_temp_dir="$(make_temp_dir)"
-    register_temp_path "$keyring_temp_dir"
-    keyring_package="$keyring_temp_dir/archlinux-keyring-${SNAPSHOT_KEYRING_VERSION}-any.pkg.tar.zst"
+    installed_keyring="$(pacman -Q archlinux-keyring 2>/dev/null | awk '{print $2}' || true)"
+    if [[ "$installed_keyring" == "$SNAPSHOT_KEYRING_VERSION" && -f /etc/pacman.d/gnupg/trustdb.gpg ]]; then
+        # Refreshed packager keys can be newer than the archive keyring. Do not
+        # erase them on retries: doing so makes valid signatures untrusted again.
+        log "Preserving the existing snapshot keyring and refreshed keys."
+    else
+        keyring_temp_dir="$(make_temp_dir)"
+        register_temp_path "$keyring_temp_dir"
+        keyring_package="$keyring_temp_dir/archlinux-keyring-${SNAPSHOT_KEYRING_VERSION}-any.pkg.tar.zst"
 
-    log "Downloading the pinned Arch snapshot keyring."
-    download_file "$SNAPSHOT_KEYRING_URL" "$keyring_package"
-    verify_sha256 "$keyring_package" "$SNAPSHOT_KEYRING_SHA256"
+        log "Downloading the pinned Arch snapshot keyring."
+        download_file "$SNAPSHOT_KEYRING_URL" "$keyring_package"
+        verify_sha256 "$keyring_package" "$SNAPSHOT_KEYRING_SHA256"
 
-    # Today's keyring intentionally disables packager keys that were valid for
-    # this historical snapshot. Install the keyring from the same archive date
-    # using its pinned SHA-256, then rebuild pacman's trust database solely from
-    # that archived official keyring. Package signature checking remains on.
-    if [[ -d /etc/pacman.d/gnupg && "${RICE_DISABLE_BACKUPS:-0}" != "1" ]]; then
-        run_root install -d -m700 "$(dirname -- "$keyring_backup")"
-        run_root rm -rf -- "$keyring_backup"
-        run_root cp -a -- /etc/pacman.d/gnupg "$keyring_backup"
-        log "Backed up the current pacman keyring: $keyring_backup"
+        # Today's keyring intentionally disables packager keys that were valid for
+        # this historical snapshot. Install the keyring from the same archive date
+        # using its pinned SHA-256, then rebuild pacman's trust database solely from
+        # that archived official keyring. Package signature checking remains on.
+        if [[ -d /etc/pacman.d/gnupg && "${RICE_DISABLE_BACKUPS:-0}" != "1" ]]; then
+            run_root install -d -m700 "$(dirname -- "$keyring_backup")"
+            run_root rm -rf -- "$keyring_backup"
+            run_root cp -a -- /etc/pacman.d/gnupg "$keyring_backup"
+            log "Backed up the current pacman keyring: $keyring_backup"
+        fi
+
+        log "Installing Arch keyring $SNAPSHOT_KEYRING_VERSION for the archive transition."
+        run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
+            pacman --config "$BOOTSTRAP_CONFIG" -U --noconfirm "$keyring_package" ||
+            fail "Could not install the pinned snapshot keyring package."
+
+        run_root rm -rf -- /etc/pacman.d/gnupg
+        run_root pacman-key --init
+        run_root pacman-key --populate archlinux
     fi
-
-    log "Installing Arch keyring $SNAPSHOT_KEYRING_VERSION for the archive transition."
-    run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
-        pacman --config "$BOOTSTRAP_CONFIG" -U --noconfirm "$keyring_package" ||
-        fail "Could not install the pinned snapshot keyring package."
-
-    run_root rm -rf -- /etc/pacman.d/gnupg
-    run_root pacman-key --init
-    run_root pacman-key --populate archlinux
 
     # Downloading verifies repository metadata and package signatures without
     # running package hooks against a system that may be halfway through a
@@ -192,7 +200,7 @@ bootstrap_snapshot_trust() {
     run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
         pacman --config "$BOOTSTRAP_CONFIG" -Syyw --noconfirm \
             ca-certificates ca-certificates-utils ca-certificates-mozilla ||
-        fail "The rebuilt snapshot keyring could not verify signed archive packages."
+        fail "The snapshot keyring could not verify signed archive packages. Refresh the relevant trusted keys before retrying."
 }
 
 remove_packages_outside_snapshot() {
@@ -271,6 +279,12 @@ reconcile_system() {
         fail "GDM is running. Stop it from a TTY with: sudo systemctl isolate multi-user.target"
     fi
 
+    # An older release installed an invalid hook operation that makes every
+    # pacman transaction fail, including the keyring installation below.
+    if [[ -f "$HOOK_DEST" ]] && grep -Eq '^[[:space:]]*Operation[[:space:]]*=[[:space:]]*Downgrade[[:space:]]*$' "$HOOK_DEST"; then
+        run_root install -Dm644 "$HOOK_SOURCE" "$HOOK_DEST"
+        log "Repaired the obsolete pacman snapshot hook before reconciliation."
+    fi
     bootstrap_snapshot_trust
 
     # python-brltty 6.9.1 requires brltty 6.9.1, while the GNOME 48 archive
@@ -294,16 +308,13 @@ reconcile_system() {
             fail "Could not remove an archive-incompatible package. Rerun --prepare-x11 from a TTY after resolving its reverse dependencies."
     fi
 
-    # Newer firmware packages split files that belonged to firmware-other in
-    # this snapshot. Limit overwrite to firmware; never bypass conflicts across
-    # the entire filesystem. Pacman still resolves the complete transaction.
-    # Retry failed downloads using pacman's cache, but never continue after a
-    # failed transaction or ignore signature/dependency errors.
+    # Never overwrite package-owned firmware here: newer split packages can
+    # otherwise leave duplicate ownership in pacman's database. Stop on a
+    # conflict so it can be repaired with the actual package state available.
     for attempt in 1 2 3; do
         log "Reconciling official packages to $SNAPSHOT_DATE (attempt $attempt/3)."
         if run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
-            pacman --config "$BOOTSTRAP_CONFIG" -Syyuu --noconfirm \
-                --overwrite 'usr/lib/firmware/*'; then
+            pacman --config "$BOOTSTRAP_CONFIG" -Syyuu --noconfirm; then
             return 0
         fi
         warn "Snapshot transaction failed; cached downloads will be reused."

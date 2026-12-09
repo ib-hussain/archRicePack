@@ -289,12 +289,10 @@ extension_present() {
 
 extension_enabled() {
     local uuid="$1"
-    local enabled=""
+    local state=""
 
-    enabled="$(gnome-extensions list --enabled 2>/dev/null || true)"
-    grep -Fqx -- "$uuid" <<<"$enabled" && return 0
-    enabled="$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null || true)"
-    grep -Fq -- "'$uuid'" <<<"$enabled"
+    state="$(LC_ALL=C gnome-extensions info "$uuid" 2>/dev/null)" || return 1
+    grep -Eq '^[[:space:]]*State:[[:space:]]*ACTIVE[[:space:]]*$' <<<"$state"
 }
 
 write_exact_extension_state() {
@@ -332,10 +330,12 @@ apply_extension_state() {
             FAILURES+=("required enabled extension is missing: $uuid")
             continue
         fi
-        if gnome-extensions enable "$uuid" >/dev/null 2>&1; then
-            log "Enabled extension: $uuid"
+        if ! gnome-extensions enable "$uuid" >/dev/null 2>&1; then
+            warn "Could not request activation of $uuid; check its GNOME Shell log."
+        elif extension_enabled "$uuid"; then
+            log "Active extension: $uuid"
         else
-            log "Persisted enabled state for next login: $uuid"
+            warn "Extension $uuid is not active in this session. Its requested state is saved; log out and back in, then check the extension report if it remains inactive."
         fi
     done
 
@@ -363,11 +363,12 @@ write_extension_report() {
     local desired=""
     local installed=""
     local enabled=""
+    local state=""
     local source=""
     local location=""
 
     mkdir -p -- "$report_dir"
-    printf 'uuid\tdesired\tsource\tinstalled\tenabled\tlocation\n' >"$report_file"
+    printf 'uuid\tdesired\tsource\tinstalled\tactive\tgnome_state\tlocation\n' >"$report_file"
 
     for uuid in "${INSTALLED_UUIDS[@]}"; do
         desired="disabled"
@@ -381,10 +382,13 @@ write_extension_report() {
 
         installed="no"
         enabled="no"
+        state="unavailable"
         extension_present "$uuid" && installed="yes"
         extension_enabled "$uuid" && enabled="yes"
-        printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
-            "$uuid" "$desired" "$source" "$installed" "$enabled" "$location" \
+        state="$(LC_ALL=C gnome-extensions info "$uuid" 2>/dev/null | sed -n 's/^[[:space:]]*State:[[:space:]]*//p' | head -n 1)" || true
+        state="${state:-unavailable}"
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+            "$uuid" "$desired" "$source" "$installed" "$enabled" "$state" "$location" \
             >>"$report_file"
     done
 
