@@ -232,6 +232,12 @@ stage; it does not run the deleted icon-patching pipeline.
 
 ## Packages
 
+The archived `core` repository requires trusted package signatures. For the
+archived `extra` and `multilib` repositories, package signatures are required
+but marginal or unknown signer trust is accepted. This weakens signer identity
+verification for those repositories; it does not make unknown signers trusted.
+Invalid or missing required signatures can still stop installation.
+
 | Inventory | Scope |
 | --- | --- |
 | `packages/rice-pacman-core.txt` | Official Arch desktop packages translated from Ubuntu coverage |
