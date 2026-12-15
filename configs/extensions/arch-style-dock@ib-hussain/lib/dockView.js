@@ -6,7 +6,8 @@
  * Actor tree, bottom to top, which is the page's paint order:
  *
  *   root                 non-reactive strip along the bottom edge of the monitor
- *     container          .dock-container   (reactive; carries the backdrop blur)
+ *     blur boxes (3)     the `backdrop-filter: blur(13px)` of .dock-container, see `blurBoxes`
+ *     container          .dock-container   (reactive; the glass)
  *     divider            .li-bin's border-left
  *     icon, dot          each li's img and its `::after` dot, item after item
  *     tooltip, arrow     .name and .name::after (one shared pair, moved to the hovered item)
@@ -19,6 +20,7 @@ import Clutter from "gi://Clutter";
 import Gio from "gi://Gio";
 import Shell from "gi://Shell";
 import St from "gi://St";
+import { BackdropRepair } from "./backdropRepair.js";
 import { CSS, FOCUS_TABLE, paintGeometry } from "./model.js";
 import { SignalManager } from "./signalManager.js";
 /** Height of the strip the dock is drawn in. The highest thing painted is the tooltip, 69px above the container. */
@@ -31,6 +33,24 @@ const BLUR_EFFECT = "macos-dock-blur";
  * The texture is 75 logical pixels: a 50px icon multiplied by the model's maximum 1.5x magnification.
  */
 export const ICON_TEXTURE_SIZE = Math.ceil(CSS.itemSize * Math.max(...FOCUS_TABLE.map(([, scale]) => scale)));
+/**
+ * Where the blur behind the glass is painted: one box as tall as the glass and as wide as it is between its rounded
+ * corners, and one box down each end between the corners. Together they are the glass without its four corner squares,
+ * which a blurred rectangle would show outside the rounded corners. No two boxes overlap.
+ *
+ * A box is blurred from the pixels under itself alone, so the glass is cut in as few pieces as that allows: at every
+ * joint the blur of one box meets the blur of the next.
+ */
+export function blurBoxes(glass) {
+    const radius = Math.min(CSS.containerRadius, Math.floor(glass.w / 2), Math.floor(glass.h / 2));
+    const end = { y: glass.y + radius, w: radius, h: glass.h - 2 * radius };
+    return [
+        { x: glass.x + radius, y: glass.y, w: glass.w - 2 * radius, h: glass.h },
+        { x: glass.x, ...end },
+        { x: glass.x + glass.w - radius, ...end },
+    ];
+}
+const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 /** The last box applied to an actor, so that unchanged values are not sent to Clutter again. */
 class RectPlacement {
     x = Number.NaN;
@@ -89,9 +109,13 @@ export class DockView {
     signals = new SignalManager();
     root;
     container;
-    /** Blur is painted only inside the rounded container. The three regions do not overlap. */
+    /** One actor for each of `blurBoxes`: the block, then the left and the right end. */
     blurRegions;
     blurPlacements = [new RectPlacement(), new RectPlacement(), new RectPlacement()];
+    /** Repaints the boxes whole when Clutter paints one of them for a redraw that is not its own. */
+    repair = new BackdropRepair(() => this.redrawBackdrop());
+    /** The glass as it was last drawn, in stage coordinates with the dock revealed: what the blur is made from. */
+    glass = null;
     tooltip;
     tooltipLabel;
     arrow;
@@ -177,13 +201,15 @@ export class DockView {
                 effect.set_radius(this.blurRadius());
         }
     }
-    /** Keep the same 13px backdrop blur but do not paint its square corners beyond the glass. */
+    /** `backdrop-filter: blur(13px)`, painted in the glass's `blurBoxes`: not in the square corners beyond the glass. */
     setBlur(enabled) {
         if (enabled === this.blurEnabled)
             return;
         this.blurEnabled = enabled;
         for (const actor of this.blurRegions) {
             if (enabled) {
+                // The watch goes first: what it is given to paint is the blur.
+                this.repair.watch(actor);
                 actor.add_effect_with_name(BLUR_EFFECT, new Shell.BlurEffect({
                     mode: Shell.BlurMode.BACKGROUND,
                     radius: this.blurRadius(),
@@ -192,6 +218,7 @@ export class DockView {
             }
             else {
                 actor.remove_effect_by_name(BLUR_EFFECT);
+                this.repair.unwatch(actor);
             }
         }
         for (const actor of this.blurRegions) {
@@ -249,16 +276,11 @@ export class DockView {
         if (!this.container.visible)
             this.container.show();
         this.containerPlacement.apply(this.container, paint.container, ox, oy);
-        const c = paint.container;
-        const radius = Math.min(16, Math.floor(c.w / 2), Math.floor(c.h / 2));
-        const regions = [
-            { x: c.x + radius, y: c.y, w: c.w - 2 * radius, h: radius },
-            { x: c.x, y: c.y + radius, w: c.w, h: c.h - 2 * radius },
-            { x: c.x + radius, y: c.y + c.h - radius, w: c.w - 2 * radius, h: radius },
-        ];
+        this.glass = paint.container;
+        const boxes = blurBoxes(paint.container);
         for (let i = 0; i < this.blurRegions.length; i++) {
             const actor = this.blurRegions[i];
-            this.blurPlacements[i].apply(actor, regions[i], ox, oy);
+            this.blurPlacements[i].apply(actor, boxes[i], ox, oy);
             if (this.blurEnabled && !actor.visible)
                 actor.show();
             if (!this.blurEnabled && actor.visible)
@@ -304,9 +326,38 @@ export class DockView {
             if (this.arrow.visible)
                 this.arrow.hide();
         }
+        // The icons, the dots and the tooltip have just moved over the blur boxes.
+        this.redrawBackdrop();
+    }
+    /**
+     * Something painted behind the glass has changed: a window under it was redrawn or moved. `area` is the part of the
+     * stage it covers, or null if that is not known.
+     *
+     * The blur of a box is made from the pixels that are in the frame buffer under the box at the moment the box is painted,
+     * and Clutter only repaints what was damaged. Pixels of the box outside the damage are still the last frame's, with the
+     * blurred glass, the icons and the dots of that frame in them, and the blur mixes those into the new one: grey squares,
+     * a band across the glass and blurred ghosts of the dots. So the whole of every box is repainted whenever anything
+     * under or over it changes, which also makes everything under the box a fresh copy of what is behind the dock. A
+     * paint of a box that nothing here asked for is caught by `BackdropRepair`, which has the boxes repainted whole after it.
+     */
+    damageBackdrop(area) {
+        const glass = this.glass;
+        if (!glass || !this.blurEnabled || !this.root.visible)
+            return;
+        const lift = this.root.translation_y;
+        if (lift >= STRIP_HEIGHT)
+            return;
+        if (area && !overlaps(area, { ...glass, y: glass.y + lift }))
+            return;
+        this.redrawBackdrop();
+    }
+    /** From here on the actors tell the dock nothing. The shell sends crossing events to them while it takes the dock apart. */
+    disconnectInput() {
+        this.signals.disconnectAll();
     }
     destroy() {
         this.signals.disconnectAll();
+        this.repair.destroy();
         this.items = [];
         this.root.destroy();
     }
@@ -314,6 +365,15 @@ export class DockView {
     blurRadius() {
         // Shell.BlurEffect's radius is twice the Gaussian's sigma, and counts device pixels.
         return Math.round(2 * BLUR_SIGMA * this.scale);
+    }
+    /** Repaint every blur box whole, in this frame: see `damageBackdrop` for why. */
+    redrawBackdrop() {
+        if (!this.blurEnabled)
+            return;
+        for (const actor of this.blurRegions) {
+            if (actor.visible)
+                actor.queue_redraw();
+        }
     }
     createItem(entry) {
         const icon = entry.createIcon();
