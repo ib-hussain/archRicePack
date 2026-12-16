@@ -223,6 +223,10 @@ The repository owns three GNOME-48 extensions:
 - `rice-top-bar@ib-hussain`
 - `start-overlay-in-application-view@Hex_cz`
 
+The dock includes regular and bold tooltip fonts in its own
+[assets directory](configs/extensions/arch-style-dock@ib-hussain/assets/LICENSE).
+They load in GNOME Shell without changing the desktop font settings.
+
 DING, AppIndicator, User Themes, and the selected stock GNOME extensions come
 from the pinned Arch packages. The setup disables and removes stale local
 Dash-to-Dock, Ubuntu Dock, Hide Top Bar, `arch-dock-icon`, and earlier dock
