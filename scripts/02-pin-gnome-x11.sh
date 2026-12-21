@@ -29,6 +29,11 @@ FOREIGN_FILE_MANIFEST=""
 readonly -a SNAPSHOT_RETIRED_PACKAGES=(
     python-brltty
 )
+# These locally built packages are owned by archRicePack itself and must not be
+# retired merely because they are absent from the official archive databases.
+readonly -a SNAPSHOT_PRESERVED_LOCAL_PACKAGES=(
+    arch-rice-bootloader
+)
 
 MODE="configure"
 
@@ -42,8 +47,8 @@ Usage: 02-pin-gnome-x11.sh [--configure-only|--reconcile|--destructive-reconcile
                     the coherent 2025/09/21 Arch snapshot, then lock it.
                     Run this from a TTY, rescue environment, or chroot.
   --destructive-reconcile
-                    Delete packages absent from the pinned snapshot and the
-                    installed GNOME/X11 layer before rebuilding. No backups.
+                    Delete unmanaged packages absent from the pinned snapshot
+                    and the GNOME/X11 layer before rebuilding. No backups.
   --verify-only     Verify the installed policy and GNOME version without
                     changing anything.
 
@@ -204,8 +209,9 @@ bootstrap_snapshot_trust() {
 }
 
 remove_packages_outside_snapshot() {
-    local package_name=""
+    local package_name="" preserved_name="" preserve_package=0
     local -a foreign_packages=()
+    local -a removable_packages=()
 
     # This is a recovery journal, not a backup. It survives an interrupted
     # transaction so a later run can remove files whose package records were
@@ -217,6 +223,18 @@ remove_packages_outside_snapshot() {
     run_root env ARCH_RICE_FULL_SNAPSHOT_RECONCILE=2025-09-21 \
         pacman --config "$BOOTSTRAP_CONFIG" -Syy --noconfirm
     mapfile -t foreign_packages < <(pacman --config "$BOOTSTRAP_CONFIG" -Qqm)
+    for package_name in "${foreign_packages[@]}"; do
+        preserve_package=0
+        for preserved_name in "${SNAPSHOT_PRESERVED_LOCAL_PACKAGES[@]}"; do
+            if [[ "$package_name" == "$preserved_name" ]]; then
+                preserve_package=1
+                log "Destructive mode: preserving repository-managed local package $package_name."
+                break
+            fi
+        done
+        ((preserve_package)) || removable_packages+=("$package_name")
+    done
+    foreign_packages=("${removable_packages[@]}")
     if ((${#foreign_packages[@]} > 0)); then
         for package_name in "${foreign_packages[@]}"; do
             pacman -Qql "$package_name" 2>/dev/null || true

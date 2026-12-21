@@ -95,8 +95,10 @@ RICE_INSTALL_DISK=/dev/sda bash installation/bios-install.sh
 
 The scripts require an exact disk-path confirmation, open `cfdisk`, validate
 the expected partitions, format and mount them, install the snapshot base,
-enter the shared chroot pipeline, install GRUB, and unmount the target. Defaults
-can be changed with environment variables:
+enter the shared chroot pipeline, install the bootloader, and unmount the
+target. UEFI installs use Arch Rice Bootloader with GRUB retained underneath;
+legacy BIOS installs use GRUB directly. Defaults can be changed with
+environment variables:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -105,9 +107,35 @@ can be changed with environment variables:
 | `RICE_SWAP_SIZE` | `8G` | Partitioning guidance |
 | `RICE_TARGET_USER` | `ibrahim` | Desktop account |
 | `RICE_HOSTNAME` | `ibLaptop` | Installed hostname |
+| `RICE_ESP_MOUNT` | auto-detected | Mounted FAT ESP for a non-standard existing installation |
 
 Passwords are set interactively in chroot. After the first boot, log into
 **GNOME on Xorg**; the one-shot post-login stage applies dconf and extensions.
+
+## Bootloader policy
+
+On x86-64 UEFI systems, the macOS-style **Arch Rice Bootloader** is the visible
+five-second boot picker. The repository builds and installs the exact pinned
+[`arch-bootloader`](https://github.com/ib-hussain/arch-bootloader) revision
+`91de9acd28181a098f3babd9c011266b0ded0a72`; it does not follow that
+repository's moving `main` branch during installation.
+
+The managed **Arch Linux** entry chainloads
+`\EFI\ArchLinux\grubx64.efi`. GRUB stays installed with a hidden one-second
+menu and its own firmware entry, so it remains a recovery path even if Ploader
+is damaged. Windows, external-drive, and optical-media discovery stay enabled.
+Legacy BIOS cannot execute an EFI application, so BIOS installations retain
+GRUB as their primary bootloader.
+
+The Ploader build is currently unsigned. The installer deliberately stops if
+Secure Boot is enabled; a signed shim/Ploader workflow must be added and tested
+before that safety check can be removed. On an existing UEFI installation, the
+same idempotent bootloader stage can be run directly:
+
+```bash
+sudo RICE_TARGET_USER="$(id -un)" \
+  bash installation/install-arch-bootloader.sh
+```
 
 ## Installer modes
 
@@ -122,9 +150,10 @@ These are the only four public installer modes. Running `install-rice.sh`
 without one of them prints help instead of guessing the environment. The
 default target user is `ibrahim`; `--target-user NAME` can override it.
 
-`--destruct-build` is deliberately irreversible. It retires every installed
-package absent from the 2025-09-21 repositories, atomically replaces the
-system runtime and GNOME/X11 stack, then reinstalls the repository inventories.
+`--destruct-build` is deliberately irreversible. It retires installed packages
+absent from the 2025-09-21 repositories, except the repository-managed
+`arch-rice-bootloader`, atomically replaces the system runtime and GNOME/X11
+stack, then reinstalls the repository inventories.
 Foreign package records are removed first while their files remain available;
 the complete snapshot transaction overwrites runtime files before unowned
 foreign files are deleted. This prevents the `libgcc`/`libstdc++` package split
@@ -169,7 +198,8 @@ The full desktop path performs these operations in order:
 5. Reconcile themes, terminal files, and permanent configuration paths.
 6. Load `configs/dconf/dconf-complete.ini`.
 7. Install and apply the authoritative extension inventories.
-8. Install GRUB artwork, the account picture, wallpapers, and rotator.
+8. Install the UEFI picker or BIOS GRUB artwork, the account picture,
+   wallpapers, and rotator.
 9. Restore VS Code settings and extensions.
 10. Optionally install Ollama/Open WebUI.
 11. Apply stability, power-profile, and final verification stages.
@@ -189,7 +219,7 @@ delegates.
 | 06 | `06-setup-terminal.sh` | Install Bash, Fastfetch, fonts, pyenv, and terminal helpers |
 | 07 | `07-load-dconf-settings.sh` | Load the complete dconf snapshot |
 | 08 | `08-setup-extensions.sh` | Reconcile extension code and enabled/disabled inventories |
-| 09 | `09-setup-assets-grub-gdm-wallpaper.sh` | Install GRUB, account, and wallpaper assets |
+| 09 | `09-setup-bootloader-gdm-wallpaper.sh` | Install Ploader/GRUB, account, and wallpaper assets |
 | 10 | `10-setup-vscode.sh` | Restore VS Code and Nautilus integration |
 | 11 | `11-setup-local-ai-ollama-openwebui.sh` | Optional Ollama/Open WebUI installation |
 | 12 | `12-system-stability.sh` | Verify snapshot policy and desktop prerequisites |
@@ -256,8 +286,8 @@ transaction.
 ## Repository layout
 
 ```text
-assets/          GRUB image, account image, icons, and wallpaper collection
-configs/         dconf, extensions, pacman policy, terminal, editor, and tools
+assets/          GRUB fallback image, account image, icons, and wallpapers
+configs/         bootloader, dconf, extensions, pacman, terminal, and tools
 home-dir/        captured home tree copied before every other change
 installation/    destructive BIOS/UEFI entry points and shared chroot setup
 packages/        official, AUR, and WSL package inventories
@@ -271,6 +301,8 @@ Important files:
 - `configs/pacman/pacman.conf` — permanent archive and GNOME guard policy.
 - `configs/pacman/verify-x11-snapshot` — package-transaction safety check.
 - `configs/dconf/dconf-complete.ini` — complete desktop dconf source.
+- `configs/bootloader/ploader.conf` — managed UEFI picker and GRUB chainloader
+  policy.
 
 ## Verification and recovery
 
@@ -293,6 +325,15 @@ Inspect installer reports:
 
 ```bash
 find ~/.local/state/arch-rice-pack/reports -maxdepth 1 -type f -print
+```
+
+Inspect the UEFI bootloader and fallback:
+
+```bash
+pacman -Q arch-rice-bootloader
+sudo efibootmgr
+find /boot /boot/efi /efi -path '*/EFI/ploader/ploader_x64.efi' -print 2>/dev/null
+find /boot /boot/efi /efi -path '*/EFI/ArchLinux/grubx64.efi' -print 2>/dev/null
 ```
 
 If a reconciliation was interrupted, boot the Arch ISO, mount the system,

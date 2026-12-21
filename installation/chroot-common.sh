@@ -39,7 +39,9 @@ printf '127.0.0.1 localhost\n::1 localhost\n127.0.1.1 %s.localdomain %s\n' \
     "$HOST_NAME" "$HOST_NAME" >/etc/hosts
 
 pacman -S --needed --noconfirm sudo git base-devel grub os-prober networkmanager
-[[ "$BOOT_MODE" == "bios" ]] || pacman -S --needed --noconfirm efibootmgr
+if [[ "$BOOT_MODE" == "uefi" ]]; then
+    pacman -S --needed --noconfirm dosfstools efibootmgr gnu-efi
+fi
 
 if ! id "$USER_NAME" >/dev/null 2>&1; then
     useradd -m -G wheel,video,audio,storage,optical,input "$USER_NAME"
@@ -84,18 +86,35 @@ cat >/etc/default/grub.d/99-arch-rice-pack.cfg <<'GRUBCFG'
 # Managed by archRicePack.
 GRUB_DEFAULT=saved
 GRUB_SAVEDEFAULT=true
-GRUB_TIMEOUT=3
 GRUB_DISABLE_OS_PROBER=false
 GRUB_COLOR_NORMAL="light-blue/black"
 GRUB_COLOR_HIGHLIGHT="light-cyan/blue"
 GRUB_INIT_TUNE="480 440 1"
 GRUBCFG
+if [[ "$BOOT_MODE" == "uefi" ]]; then
+    # Ploader is the visible menu. GRUB stays hidden unless Esc is pressed,
+    # and remains independently selectable from the firmware boot menu.
+    printf '%s\n' \
+        'GRUB_TIMEOUT_STYLE=hidden' \
+        'GRUB_TIMEOUT=1' \
+        >>/etc/default/grub.d/99-arch-rice-pack.cfg
+else
+    printf '%s\n' \
+        'GRUB_TIMEOUT_STYLE=menu' \
+        'GRUB_TIMEOUT=3' \
+        >>/etc/default/grub.d/99-arch-rice-pack.cfg
+fi
 if [[ -f "$USER_REPO/assets/bg.png" ]]; then
     install -Dm644 "$USER_REPO/assets/bg.png" /boot/grub/bg.png
     printf '%s\n' 'GRUB_BACKGROUND="/boot/grub/bg.png"' \
         >>/etc/default/grub.d/99-arch-rice-pack.cfg
 fi
 grub-mkconfig -o /boot/grub/grub.cfg
+
+if [[ "$BOOT_MODE" == "uefi" ]]; then
+    RICE_TARGET_USER="$USER_NAME" RICE_ESP_MOUNT=/boot \
+        bash "$USER_REPO/installation/install-arch-bootloader.sh"
+fi
 
 systemctl enable NetworkManager.service gdm.service
 systemctl set-default graphical.target
@@ -113,4 +132,9 @@ if command -v pyenv >/dev/null 2>&1; then
     fi
 fi
 
-printf 'Chroot installation complete. First GNOME X11 login will finish user settings.\n'
+if [[ "$BOOT_MODE" == "uefi" ]]; then
+    printf 'Chroot installation complete. Arch Rice Bootloader is primary; GRUB remains the fallback.\n'
+else
+    printf 'Chroot installation complete. Legacy BIOS uses GRUB.\n'
+fi
+printf 'First GNOME X11 login will finish user settings.\n'

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install the repository boot artwork, account picture, and wallpaper service.
+# Install bootloader artwork, the account picture, and the wallpaper service.
 
 set -Eeuo pipefail
 IFS=$'\n\t'
@@ -21,6 +21,16 @@ readonly SERVICE_DEST="$TARGET_HOME/.config/systemd/user/rice-wallpaper-rotator.
 
 install_grub_artwork() {
     local generated_config=""
+    local -a grub_settings=(
+        '# Managed by archRicePack.'
+        'GRUB_BACKGROUND="/boot/grub/bg.png"'
+        'GRUB_DEFAULT=saved'
+        'GRUB_SAVEDEFAULT=true'
+        'GRUB_DISABLE_OS_PROBER=false'
+        'GRUB_COLOR_NORMAL="light-blue/black"'
+        'GRUB_COLOR_HIGHLIGHT="light-cyan/blue"'
+        'GRUB_INIT_TUNE="480 440 1"'
+    )
     if [[ ! -f "$REPO_ROOT/assets/bg.png" ]]; then
         warn "GRUB artwork is missing: assets/bg.png"
         return 0
@@ -33,16 +43,18 @@ install_grub_artwork() {
     log "Installing the GRUB background through an idempotent configuration drop-in."
     run_root install -Dm644 "$REPO_ROOT/assets/bg.png" /boot/grub/bg.png
     run_root install -d -m755 /etc/default/grub.d
-    printf '%s\n' \
-        '# Managed by archRicePack.' \
-        'GRUB_BACKGROUND="/boot/grub/bg.png"' \
-        'GRUB_DEFAULT=saved' \
-        'GRUB_SAVEDEFAULT=true' \
-        'GRUB_TIMEOUT=3' \
-        'GRUB_DISABLE_OS_PROBER=false' \
-        'GRUB_COLOR_NORMAL="light-blue/black"' \
-        'GRUB_COLOR_HIGHLIGHT="light-cyan/blue"' \
-        'GRUB_INIT_TUNE="480 440 1"' |
+    if [[ -d /sys/firmware/efi ]]; then
+        grub_settings+=(
+            'GRUB_TIMEOUT_STYLE=hidden'
+            'GRUB_TIMEOUT=1'
+        )
+    else
+        grub_settings+=(
+            'GRUB_TIMEOUT_STYLE=menu'
+            'GRUB_TIMEOUT=3'
+        )
+    fi
+    printf '%s\n' "${grub_settings[@]}" |
         run_root tee /etc/default/grub.d/99-arch-rice-pack.cfg >/dev/null
 
     if command -v grub-mkconfig >/dev/null 2>&1; then
@@ -56,6 +68,21 @@ install_grub_artwork() {
     else
         warn "grub-mkconfig is unavailable; the background is installed but the menu was not regenerated."
     fi
+}
+
+install_arch_rice_bootloader() {
+    if [[ ! -d /sys/firmware/efi ]]; then
+        log "Legacy BIOS detected; GRUB remains the primary bootloader."
+        return 0
+    fi
+    [[ -d /sys/firmware/efi/efivars ]] ||
+        fail "UEFI detected, but EFI variables are unavailable. Mount efivarfs and retry."
+
+    [[ -x "$REPO_ROOT/installation/install-arch-bootloader.sh" ]] ||
+        fail "Arch Rice Bootloader installer is missing or not executable."
+    log "Installing the pinned Arch Rice graphical UEFI bootloader."
+    run_root env RICE_TARGET_USER="$TARGET_USER" \
+        bash "$REPO_ROOT/installation/install-arch-bootloader.sh"
 }
 
 install_account_picture() {
@@ -133,11 +160,12 @@ apply_initial_wallpaper() {
 
 main() {
     install_grub_artwork
+    install_arch_rice_bootloader
     install_account_picture
     install_wallpapers
     install_rotator
     apply_initial_wallpaper
-    log "GRUB, account picture, and wallpaper assets are installed."
+    log "Bootloader, account picture, and wallpaper assets are installed."
 }
 
 main "$@"

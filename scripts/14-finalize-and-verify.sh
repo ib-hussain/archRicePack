@@ -16,6 +16,52 @@ bash "$SCRIPT_DIR/08-setup-extensions.sh" --state-only
 
 nautilus -q >/dev/null 2>&1 || true
 
+bootloader_summary() {
+    local candidate="" firmware_entries="" source_commit="" ploader_found=0
+
+    echo "Bootloader:"
+    if [[ ! -d /sys/firmware/efi ]]; then
+        echo "  Mode=Legacy BIOS"
+        echo "  Primary=GRUB"
+        return 0
+    fi
+
+    echo "  Mode=UEFI"
+    [[ -d /sys/firmware/efi/efivars ]] || echo "  EFIVariables=unavailable"
+    if pacman -Q arch-rice-bootloader >/dev/null 2>&1; then
+        echo "  Package=$(pacman -Q arch-rice-bootloader)"
+    else
+        echo "  Package=not installed"
+    fi
+    if [[ -r /usr/share/arch-rice-bootloader/SOURCE_COMMIT ]]; then
+        source_commit="$(tr -d '[:space:]' \
+            </usr/share/arch-rice-bootloader/SOURCE_COMMIT)"
+        echo "  SourceCommit=$source_commit"
+    fi
+    for candidate in /boot /boot/efi /efi; do
+        if [[ -f "$candidate/EFI/ploader/ploader_x64.efi" ]]; then
+            echo "  ESP=$candidate"
+            echo "  PloaderEFI=present"
+            ploader_found=1
+            [[ -f "$candidate/EFI/ArchLinux/grubx64.efi" ]] &&
+                echo "  GRUBFallback=present" || echo "  GRUBFallback=missing"
+            break
+        fi
+    done
+    ((ploader_found)) || echo "  PloaderEFI=missing"
+    if firmware_entries="$(run_root efibootmgr 2>/dev/null)"; then
+        while IFS= read -r line; do
+            case "$line" in
+                "BootOrder: "*|Boot????*"Arch Rice Bootloader"*|Boot????*ArchLinux*)
+                    printf '  Firmware=%s\n' "$line"
+                    ;;
+            esac
+        done <<<"$firmware_entries"
+    else
+        echo "  Firmware=unavailable"
+    fi
+}
+
 log "Verification summary:"
 {
     echo "GTK=$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null || echo unavailable)"
@@ -27,6 +73,8 @@ log "Verification summary:"
     echo "Apps=$(gsettings get org.gnome.shell.keybindings toggle-application-view 2>/dev/null || echo unavailable)"
     echo "Favourites=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null || echo unavailable)"
     # echo "Power=$(powerprofilesctl get 2>/dev/null || echo unavailable)"
+    echo
+    bootloader_summary
     echo
     echo "MacOS dock:"
     dconf dump /org/gnome/shell/extensions/arch-style-dock/ 2>/dev/null || true

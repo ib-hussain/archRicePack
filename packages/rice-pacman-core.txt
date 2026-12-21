@@ -185,6 +185,7 @@ xorg-xset
 # Networking, kernel, firmware, graphics, and boot support
 arch-install-scripts
 efibootmgr
+gnu-efi
 grub
 intel-gpu-tools
 intel-media-driver

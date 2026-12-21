@@ -27,8 +27,8 @@ Usage (choose exactly one mode):
       install GNOME 48/Xorg, disable Wayland, and prepare the desktop.
 
   ./install-rice.sh --destruct-build
-      From a text TTY, make no backups, delete packages outside the pinned
-      snapshot, replace the old GNOME/X11 layer, and rebuild the required stack.
+      From a text TTY, make no backups, delete unmanaged packages outside the
+      pinned snapshot, replace the old GNOME/X11 layer, and rebuild the stack.
 
 Optional:
   --target-user NAME         Override the default target user (ibrahim).

@@ -103,4 +103,5 @@ trap - EXIT
 
 printf '%s\n' \
     "UEFI installation complete." \
+    "Arch Rice Bootloader is primary; GRUB remains available as a firmware fallback." \
     "Remove the installation media and reboot."

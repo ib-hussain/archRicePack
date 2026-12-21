@@ -19,7 +19,7 @@ STEPS=(
     "06-setup-terminal.sh"
     "07-load-dconf-settings.sh"
     "08-setup-extensions.sh"
-    "09-setup-assets-grub-gdm-wallpaper.sh"
+    "09-setup-bootloader-gdm-wallpaper.sh"
     "10-setup-vscode.sh"
     "12-system-stability.sh"
     "13-install-power-profiles.sh"
