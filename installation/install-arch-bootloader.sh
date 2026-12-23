@@ -8,8 +8,8 @@ umask 022
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 
-readonly BOOTLOADER_REPO="https://github.com/ib-hussain/arch-bootloader.git"
-readonly BOOTLOADER_COMMIT="0a76950f089d8e246f508d4128ac3a525b8ce10b"
+readonly BOOTLOADER_REPO="${RICE_BOOTLOADER_REPO:-https://github.com/ib-hussain/arch-bootloader.git}"
+readonly BOOTLOADER_COMMIT="6114b5a18dec7c033fb05a9b4ecde6eaab910d59"
 readonly PACKAGE_NAME="arch-rice-bootloader"
 readonly CONFIG_SOURCE="$REPO_ROOT/configs/bootloader/ploader.conf"
 readonly TARGET_USER="${RICE_TARGET_USER:-${SUDO_USER:-ibrahim}}"
@@ -94,6 +94,7 @@ build_and_install_package() {
     log "Building $PACKAGE_NAME as $TARGET_USER."
     run_as_builder env \
         ARCH_RICE_BOOTLOADER_COMMIT="$BOOTLOADER_COMMIT" \
+        ARCH_RICE_BOOTLOADER_SOURCE="$BOOTLOADER_REPO" \
         MAKEFLAGS="-j$(nproc)" \
         bash -c 'cd -- "$1" && makepkg --cleanbuild --force --noconfirm' \
         arch-rice-makepkg "$source_dir"
@@ -148,6 +149,53 @@ ensure_grub_fallback() {
     if [[ ! -s /boot/grub/grub.cfg ]]; then
         log "Generating the missing GRUB configuration."
         grub-mkconfig -o /boot/grub/grub.cfg
+    fi
+}
+
+configure_grub_backend() {
+    local defaults="${1:-/etc/default/grub}"
+    local config="${2:-/boot/grub/grub.cfg}"
+    local new_defaults="" new_config="" saved_defaults=""
+    [[ -f "$defaults" ]] || fail "GRUB defaults file is missing: $defaults"
+    log "Configuring GRUB as the hidden one-second backend (Esc for recovery)."
+
+    # Arch's grub-mkconfig need not read distro-specific grub.d drop-ins.
+    # Set the backend policy in the actual defaults file; preserve existing
+    # kernel parameters, saved Linux entries and disk configuration. Ploader
+    # discovers other OSes itself, so os-prober must not force a second menu.
+    saved_defaults="$(mktemp "$(dirname -- "$defaults")/.grub-arch-rice-backup.XXXXXX")"
+    new_defaults="$(mktemp "$(dirname -- "$defaults")/.grub-arch-rice.XXXXXX")"
+    new_config="$(mktemp "$(dirname -- "$config")/.grub-arch-rice.XXXXXX")"
+    cp -a -- "$defaults" "$saved_defaults"
+    if [[ ! -e "$defaults.pre-arch-rice-backend" ]]; then
+        cp -a -- "$defaults" "$defaults.pre-arch-rice-backend"
+    fi
+    if [[ -s "$config" && ! -e "$config.pre-arch-rice-backend" ]]; then
+        cp -a -- "$config" "$config.pre-arch-rice-backend"
+    fi
+    if ! sed -E '/^[[:space:]]*(export[[:space:]]+)?GRUB_(TIMEOUT(_STYLE)?|HIDDEN_TIMEOUT(_QUIET)?|DISABLE_OS_PROBER)[[:space:]]*=/d; /^# Arch Rice Bootloader backend timeout policy\.$/d' \
+        "$defaults" >"$new_defaults"; then
+        rm -f -- "$saved_defaults" "$new_defaults" "$new_config"
+        fail "could not stage GRUB defaults"
+    fi
+    printf '%s\n' '# Arch Rice Bootloader backend timeout policy.' \
+        'GRUB_TIMEOUT_STYLE=hidden' 'GRUB_TIMEOUT=1' 'GRUB_DISABLE_OS_PROBER=true' >>"$new_defaults"
+    chmod --reference="$defaults" "$new_defaults"
+    chown --reference="$defaults" "$new_defaults"
+    mv -f -- "$new_defaults" "$defaults"
+
+    # Generate and syntax-check a separate file. Never overwrite a working
+    # GRUB configuration with a failed or incomplete generation.
+    if grub-mkconfig -o "$new_config" &&
+            grub-script-check "$new_config" &&
+            grep -Eq '^[[:space:]]*set[[:space:]]+timeout_style=hidden([[:space:]]|$)' "$new_config" &&
+            grep -Eq '^[[:space:]]*set[[:space:]]+timeout=1([[:space:]]|$)' "$new_config" &&
+            mv -f -- "$new_config" "$config"; then
+        rm -f -- "$saved_defaults"
+    else
+        mv -f -- "$saved_defaults" "$defaults"
+        rm -f -- "$new_defaults" "$new_config" "$new_config.new"
+        fail "GRUB backend generation/validation failed; previous defaults and boot menu preserved"
     fi
 }
 
@@ -206,6 +254,7 @@ main() {
     pacman -S --needed --noconfirm dosfstools efibootmgr grub
     ensure_package
     ensure_grub_fallback
+    configure_grub_backend
 
     log "Installing the graphical UEFI boot manager."
     ploader-install --yes

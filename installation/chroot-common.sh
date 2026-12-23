@@ -86,7 +86,6 @@ cat >/etc/default/grub.d/99-arch-rice-pack.cfg <<'GRUBCFG'
 # Managed by archRicePack.
 GRUB_DEFAULT=saved
 GRUB_SAVEDEFAULT=true
-GRUB_DISABLE_OS_PROBER=false
 GRUB_COLOR_NORMAL="light-blue/black"
 GRUB_COLOR_HIGHLIGHT="light-cyan/blue"
 GRUB_INIT_TUNE="480 440 1"
@@ -97,11 +96,13 @@ if [[ "$BOOT_MODE" == "uefi" ]]; then
     printf '%s\n' \
         'GRUB_TIMEOUT_STYLE=hidden' \
         'GRUB_TIMEOUT=1' \
+        'GRUB_DISABLE_OS_PROBER=true' \
         >>/etc/default/grub.d/99-arch-rice-pack.cfg
 else
     printf '%s\n' \
         'GRUB_TIMEOUT_STYLE=menu' \
         'GRUB_TIMEOUT=3' \
+        'GRUB_DISABLE_OS_PROBER=false' \
         >>/etc/default/grub.d/99-arch-rice-pack.cfg
 fi
 if [[ -f "$USER_REPO/assets/bg.png" ]]; then
