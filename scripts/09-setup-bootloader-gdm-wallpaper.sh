@@ -26,7 +26,6 @@ install_grub_artwork() {
         'GRUB_BACKGROUND="/boot/grub/bg.png"'
         'GRUB_DEFAULT=saved'
         'GRUB_SAVEDEFAULT=true'
-        'GRUB_DISABLE_OS_PROBER=false'
         'GRUB_COLOR_NORMAL="light-blue/black"'
         'GRUB_COLOR_HIGHLIGHT="light-cyan/blue"'
         'GRUB_INIT_TUNE="480 440 1"'
@@ -47,11 +46,13 @@ install_grub_artwork() {
         grub_settings+=(
             'GRUB_TIMEOUT_STYLE=hidden'
             'GRUB_TIMEOUT=1'
+            'GRUB_DISABLE_OS_PROBER=true'
         )
     else
         grub_settings+=(
             'GRUB_TIMEOUT_STYLE=menu'
             'GRUB_TIMEOUT=3'
+            'GRUB_DISABLE_OS_PROBER=false'
         )
     fi
     printf '%s\n' "${grub_settings[@]}" |

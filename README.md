@@ -117,15 +117,26 @@ Passwords are set interactively in chroot. After the first boot, log into
 On x86-64 UEFI systems, the macOS-style **Arch Rice Bootloader** is the visible
 five-second boot picker. The repository builds and installs the exact pinned
 [`arch-bootloader`](https://github.com/ib-hussain/arch-bootloader) revision
-`0a76950f089d8e246f508d4128ac3a525b8ce10b`; it does not follow that
+`6114b5a18dec7c033fb05a9b4ecde6eaab910d59`; it does not follow that
 repository's moving `main` branch during installation.
 
 The managed **Arch Linux** entry chainloads
 `\EFI\ArchLinux\grubx64.efi`. GRUB stays installed with a hidden one-second
 menu and its own firmware entry, so it remains a recovery path even if Ploader
 is damaged. Windows, external-drive, and optical-media discovery stay enabled.
+The UEFI installer disables os-prober only in GRUB's backend so that it does
+not force a second OS picker, and validates a staged GRUB configuration before
+replacing the working one. The independent firmware GRUB entry and
+its recovery menu (Esc during GRUB's hidden timeout) remain available.
 Legacy BIOS cannot execute an EFI application, so BIOS installations retain
 GRUB as their primary bootloader.
+
+The graphical picker retains the firmware's active graphics resolution rather
+than forcing the largest offered GOP mode. This avoids unnecessary graphics
+mode switches on virtual machines. If the picker is invisible, consult
+`BootCurrent` in `efibootmgr -v` and enable Ploader's own ESP log temporarily
+with `log_level 2` in `EFI/ploader/ploader.conf`. Linux's journal begins too
+late to show Ploader's graphical initialization.
 
 The Ploader build is currently unsigned. The installer deliberately stops if
 Secure Boot is enabled; a signed shim/Ploader workflow must be added and tested
@@ -136,6 +147,10 @@ same idempotent bootloader stage can be run directly:
 sudo RICE_TARGET_USER="$(id -un)" \
   bash installation/install-arch-bootloader.sh
 ```
+
+For offline development with the exact pinned commit already checked out in
+a local repository, use `RICE_BOOTLOADER_REPO=file:///absolute/path/to/arch-bootloader`.
+The installer verifies that the built package still matches the pinned commit.
 
 ## Installer modes
 
