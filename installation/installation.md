@@ -33,14 +33,11 @@ The mount target should normally be `/boot`, `/boot/efi`, or `/efi`.
 Run these commands as the normal desktop user:
 
 ```bash
-cd ~/archRicePack
+cd ~/archRicePack && git pull --ff-only origin main
 ```
 
-```bash
-git pull --ff-only origin main
-```
-
-Confirm that the installer pins the GNU-EFI-compatible bootloader revision:
+Confirm that the installer pins the updated wallpaper-rendering and
+GNU-EFI-compatible bootloader revision:
 
 ```bash
 grep '^readonly BOOTLOADER_COMMIT=' installation/install-arch-bootloader.sh
@@ -49,14 +46,10 @@ grep '^readonly BOOTLOADER_COMMIT=' installation/install-arch-bootloader.sh
 The pinned revision should be:
 
 ```text
-0a76950f089d8e246f508d4128ac3a525b8ce10b
+6114b5a18dec7c033fb05a9b4ecde6eaab910d59
 ```
 
 ### 4. Install the bootloader
-
-```bash
-chmod +x installation/install-arch-bootloader.sh
-```
 
 ```bash
 sudo RICE_TARGET_USER="$(id -un)" bash installation/install-arch-bootloader.sh
@@ -64,7 +57,13 @@ sudo RICE_TARGET_USER="$(id -un)" bash installation/install-arch-bootloader.sh
 
 The installer builds the pinned package as the normal user, installs Ploader
 on the ESP, keeps GRUB as an independent firmware fallback, and places
-`Arch Rice Bootloader` first in the UEFI boot order.
+`Arch Rice Bootloader` first in the UEFI boot order. It backs up the existing
+GRUB configuration and validates a new configuration with a hidden
+one-second timeout. Ploader is the only visible OS picker; its Arch Linux
+entry chainloads GRUB to load the installed Linux kernel and initramfs.
+The ESP normally retains the firmware's active graphics mode rather than
+forcing the largest offered resolution. There is no requirement to clone
+`arch-bootloader` manually.
 
 For a non-standard ESP mount, provide its mounted path explicitly:
 
@@ -79,6 +78,12 @@ pacman -Q arch-rice-bootloader
 ```
 
 ```bash
+cat /usr/share/arch-rice-bootloader/SOURCE_COMMIT
+```
+
+Verify that the printed revision matches the pin in step 3.
+
+```bash
 sudo efibootmgr | grep -E 'BootOrder|Arch Rice Bootloader|ArchLinux'
 ```
 
@@ -87,11 +92,45 @@ sudo find /boot /boot/efi /efi \( -path '*/EFI/ploader/ploader_x64.efi' -o -path
 ```
 
 The result should contain both the Ploader EFI application and the ArchLinux
-GRUB fallback. Reboot after both are present:
+GRUB fallback. Verify the generated GRUB configuration:
+
+```bash
+sudo grep -E 'set timeout_style=hidden|set timeout=1' /boot/grub/grub.cfg
+```
+
+For the first test boot, optionally enable Ploader diagnostic logging and a
+longer picker timeout (assuming the ESP is mounted at `/boot`):
+
+```bash
+sudo sed -i -E 's/^timeout[[:space:]]+.*/timeout 20/; /^[[:space:]]*log_level[[:space:]]/d' /boot/EFI/ploader/ploader.conf && printf '\nlog_level 2\n' | sudo tee -a /boot/EFI/ploader/ploader.conf
+```
+
+Reboot only after installation reports success and both EFI files are present:
 
 ```bash
 sudo reboot
 ```
+
+The expected result is a visible Arch Rice Bootloader picker with its
+wallpaper and icons, followed by Arch Linux booting through GRUB without a
+second OS selection. GRUB can still be selected separately from the firmware
+boot menu; press Esc during its hidden timeout to access its recovery menu.
+
+After the test, retrieve Ploader's UTF-16LE log rather than the Linux journal:
+
+```bash
+sudo bash -c 'for f in /boot/EFI/ploader/ploader.log /boot/ploader.log; do if [[ -f "$f" ]]; then echo "=== $f ==="; iconv -f UTF-16LE -t UTF-8 "$f"; fi; done'
+```
+
+Once the graphical boot is verified, restore the normal five-second timeout
+and disable logging:
+
+```bash
+sudo sed -i -E 's/^timeout[[:space:]]+.*/timeout 5/; /^[[:space:]]*log_level[[:space:]]/d' /boot/EFI/ploader/ploader.conf
+```
+
+For an ESP mounted elsewhere, substitute its actual mount point in the
+configuration and diagnostic commands.
 
 The operation is idempotent: rerunning the installer with the same pinned
 revision verifies and refreshes the managed EFI files and configuration.
@@ -140,5 +179,12 @@ disk reported by `lsblk`, not an individual partition such as
   unsigned build.
 - GNU-EFI errors involving `ReallocatePool` or `AsciiStrLen` indicate an old
   repository checkout. Run `git pull --ff-only origin main` and retry.
+- If the picker is not visible or the wallpaper is corrupted, leave GRUB
+  installed and enable Ploader logging as described above. A firmware boot
+  entry alone does not establish that its graphical renderer is working.
+- If GRUB's configuration regeneration or validation fails, do not reboot.
+  The installer preserves its prior defaults and generated menu; inspect
+  the reported error before retrying. The initial backup files have the
+  suffix `.pre-arch-rice-backend`.
 - If `git pull --ff-only` reports local divergence, do not reset or delete the
   local changes. Review or commit them before updating.
