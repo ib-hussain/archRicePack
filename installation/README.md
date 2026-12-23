@@ -1,5 +1,8 @@
 # Disk installation files
 
+See [`installation.md`](installation.md) for the exact existing-VM,
+verification, reboot, and fresh-install commands.
+
 - `uefi-install.sh` is the destructive GPT/UEFI entry point.
 - `bios-install.sh` is the destructive DOS/MBR legacy-BIOS entry point.
 - `uefi-chroot.sh` and `bios-chroot.sh` select a boot mode and delegate to
