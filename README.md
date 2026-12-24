@@ -126,7 +126,11 @@ menu and its own firmware entry, so it remains a recovery path even if Ploader
 is damaged. Windows, external-drive, and optical-media discovery stay enabled.
 The UEFI installer disables os-prober only in GRUB's backend so that it does
 not force a second OS picker, and validates a staged GRUB configuration before
-replacing the working one. The independent firmware GRUB entry and
+replacing the working one. The policy is set in the base defaults file and a
+late managed `zz-arch-rice-bootloader.cfg` drop-in, so older rice-pack defaults
+cannot override it. If the menu policy fails validation but the existing
+GRUB configuration is valid, the installer keeps it and still updates
+Ploader, with a warning that GRUB may remain visible. The independent firmware GRUB entry and
 its recovery menu (Esc during GRUB's hidden timeout) remain available.
 Legacy BIOS cannot execute an EFI application, so BIOS installations retain
 GRUB as their primary bootloader.

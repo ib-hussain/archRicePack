@@ -61,6 +61,12 @@ on the ESP, keeps GRUB as an independent firmware fallback, and places
 GRUB configuration and validates a new configuration with a hidden
 one-second timeout. Ploader is the only visible OS picker; its Arch Linux
 entry chainloads GRUB to load the installed Linux kernel and initramfs.
+The installer writes the backend policy to both `/etc/default/grub` and
+`/etc/default/grub.d/zz-arch-rice-bootloader.cfg`. This prevents the older
+`99-arch-rice-pack.cfg` drop-in from reverting GRUB to a visible menu.
+If the hidden configuration cannot be generated, a valid previous GRUB
+configuration is preserved and Ploader installation continues with an
+explicit warning. A second GRUB menu may remain until the conflict is resolved.
 The ESP normally retains the firmware's active graphics mode rather than
 forcing the largest offered resolution. There is no requirement to clone
 `arch-bootloader` manually.
@@ -82,6 +88,13 @@ cat /usr/share/arch-rice-bootloader/SOURCE_COMMIT
 ```
 
 Verify that the printed revision matches the pin in step 3.
+
+```bash
+sudo cmp -s /usr/share/arch-rice-bootloader/ploader_x64.efi /boot/EFI/ploader/ploader_x64.efi && echo "EFI binary matches installed package"
+```
+
+The package revision alone is not enough: this confirms the new EFI binary
+was actually copied to the ESP. Adjust the ESP path when it is not mounted at `/boot`.
 
 ```bash
 sudo efibootmgr | grep -E 'BootOrder|Arch Rice Bootloader|ArchLinux'
@@ -182,9 +195,10 @@ disk reported by `lsblk`, not an individual partition such as
 - If the picker is not visible or the wallpaper is corrupted, leave GRUB
   installed and enable Ploader logging as described above. A firmware boot
   entry alone does not establish that its graphical renderer is working.
-- If GRUB's configuration regeneration or validation fails, do not reboot.
-  The installer preserves its prior defaults and generated menu; inspect
-  the reported error before retrying. The initial backup files have the
-  suffix `.pre-arch-rice-backend`.
+- If GRUB's configuration regeneration or validation fails, the installer
+  restores the previous defaults, drop-in and generated menu. With a valid
+  previous GRUB configuration, it will warn and finish installing Ploader;
+  otherwise it stops with an error and you should not reboot. The initial
+  backup files have the suffix `.pre-arch-rice-backend`.
 - If `git pull --ff-only` reports local divergence, do not reset or delete the
   local changes. Review or commit them before updating.

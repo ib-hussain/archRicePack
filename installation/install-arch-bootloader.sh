@@ -18,6 +18,7 @@ BUILD_ROOT=""
 ESP=""
 
 log() { printf 'install-arch-bootloader: %s\n' "$*"; }
+warn() { printf 'install-arch-bootloader: warning: %s\n' "$*" >&2; }
 fail() { printf 'install-arch-bootloader: %s\n' "$*" >&2; exit 1; }
 
 cleanup() {
@@ -153,50 +154,111 @@ ensure_grub_fallback() {
 }
 
 configure_grub_backend() {
-    local defaults="${1:-/etc/default/grub}"
-    local config="${2:-/boot/grub/grub.cfg}"
-    local new_defaults="" new_config="" saved_defaults=""
-    [[ -f "$defaults" ]] || fail "GRUB defaults file is missing: $defaults"
-    log "Configuring GRUB as the hidden one-second backend (Esc for recovery)."
+    # Keep this transaction in a subshell so its EXIT trap never replaces
+    # the outer installer's build-directory cleanup handler.
+    (
+        local defaults="${1:-/etc/default/grub}"
+        local config="${2:-/boot/grub/grub.cfg}"
+        local dropin_dir="${defaults}.d"
+        local override="$dropin_dir/zz-arch-rice-bootloader.cfg"
+        local txn="" new_config="" new_override=""
+        local defaults_changed=0 override_changed=0 had_override=0 committed=0
+        local policy_regex='^[[:space:]]*(export[[:space:]]+)?GRUB_(TIMEOUT(_STYLE)?|HIDDEN_TIMEOUT(_QUIET)?|DISABLE_OS_PROBER)[[:space:]]*='
 
-    # Arch's grub-mkconfig need not read distro-specific grub.d drop-ins.
-    # Set the backend policy in the actual defaults file; preserve existing
-    # kernel parameters, saved Linux entries and disk configuration. Ploader
-    # discovers other OSes itself, so os-prober must not force a second menu.
-    saved_defaults="$(mktemp "$(dirname -- "$defaults")/.grub-arch-rice-backup.XXXXXX")"
-    new_defaults="$(mktemp "$(dirname -- "$defaults")/.grub-arch-rice.XXXXXX")"
-    new_config="$(mktemp "$(dirname -- "$config")/.grub-arch-rice.XXXXXX")"
-    cp -a -- "$defaults" "$saved_defaults"
-    if [[ ! -e "$defaults.pre-arch-rice-backend" ]]; then
-        cp -a -- "$defaults" "$defaults.pre-arch-rice-backend"
-    fi
-    if [[ -s "$config" && ! -e "$config.pre-arch-rice-backend" ]]; then
-        cp -a -- "$config" "$config.pre-arch-rice-backend"
-    fi
-    if ! sed -E '/^[[:space:]]*(export[[:space:]]+)?GRUB_(TIMEOUT(_STYLE)?|HIDDEN_TIMEOUT(_QUIET)?|DISABLE_OS_PROBER)[[:space:]]*=/d; /^# Arch Rice Bootloader backend timeout policy\.$/d' \
-        "$defaults" >"$new_defaults"; then
-        rm -f -- "$saved_defaults" "$new_defaults" "$new_config"
-        fail "could not stage GRUB defaults"
-    fi
-    printf '%s\n' '# Arch Rice Bootloader backend timeout policy.' \
-        'GRUB_TIMEOUT_STYLE=hidden' 'GRUB_TIMEOUT=1' 'GRUB_DISABLE_OS_PROBER=true' >>"$new_defaults"
-    chmod --reference="$defaults" "$new_defaults"
-    chown --reference="$defaults" "$new_defaults"
-    mv -f -- "$new_defaults" "$defaults"
+        rollback_grub_transaction() {
+            local status=$?
+            trap - EXIT
+            if ((!committed)); then
+                if ((defaults_changed)); then
+                    mv -f -- "$txn/defaults.old" "$defaults" || status=2
+                fi
+                if ((override_changed)); then
+                    if ((had_override)); then
+                        mv -f -- "$txn/override.old" "$override" || status=2
+                    else
+                        rm -f -- "$override" || status=2
+                    fi
+                fi
+            fi
+            [[ -z "$new_config" ]] || rm -f -- "$new_config" "$new_config.new"
+            [[ -z "$new_override" ]] || rm -f -- "$new_override"
+            if [[ -n "$txn" ]]; then
+                if ((status == 2)); then
+                    warn "GRUB rollback incomplete; recovery files retained at $txn"
+                else
+                    rm -rf -- "$txn"
+                fi
+            fi
+            exit "$status"
+        }
+        trap rollback_grub_transaction EXIT
 
-    # Generate and syntax-check a separate file. Never overwrite a working
-    # GRUB configuration with a failed or incomplete generation.
-    if grub-mkconfig -o "$new_config" &&
-            grub-script-check "$new_config" &&
-            grep -Eq '^[[:space:]]*set[[:space:]]+timeout_style=hidden([[:space:]]|$)' "$new_config" &&
-            grep -Eq '^[[:space:]]*set[[:space:]]+timeout=1([[:space:]]|$)' "$new_config" &&
-            mv -f -- "$new_config" "$config"; then
-        rm -f -- "$saved_defaults"
-    else
-        mv -f -- "$saved_defaults" "$defaults"
-        rm -f -- "$new_defaults" "$new_config" "$new_config.new"
-        fail "GRUB backend generation/validation failed; previous defaults and boot menu preserved"
-    fi
+        [[ -f "$defaults" ]] || { warn "GRUB defaults file missing: $defaults"; exit 1; }
+        [[ ! -L "$defaults" && ! -L "$override" ]] ||
+            { warn "Refusing to replace a symlinked GRUB policy file"; exit 1; }
+        [[ ! -e "$override" || -f "$override" ]] ||
+            { warn "Managed GRUB policy path is not a regular file"; exit 1; }
+        log "Configuring GRUB as the hidden one-second backend (Esc for recovery)."
+
+        txn="$(mktemp -d "$(dirname -- "$defaults")/.arch-rice-grub.XXXXXX")" || exit 1
+        install -d -m755 "$dropin_dir" || exit 1
+        new_override="$(mktemp "$dropin_dir/.arch-rice-grub.XXXXXX")" || exit 1
+        new_config="$(mktemp "$(dirname -- "$config")/.grub-arch-rice.XXXXXX")" || exit 1
+        cp -a -- "$defaults" "$txn/defaults.old" || exit 1
+        if [[ -f "$override" ]]; then
+            cp -a -- "$override" "$txn/override.old" || exit 1
+            had_override=1
+        fi
+        if [[ ! -e "$defaults.pre-arch-rice-backend" ]]; then
+            cp -a -- "$defaults" "$defaults.pre-arch-rice-backend" || exit 1
+        fi
+        if [[ -s "$config" && ! -e "$config.pre-arch-rice-backend" ]]; then
+            cp -a -- "$config" "$config.pre-arch-rice-backend" || exit 1
+        fi
+        if ((had_override)) && [[ ! -e "$override.pre-arch-rice-backend" ]]; then
+            cp -a -- "$override" "$override.pre-arch-rice-backend" || exit 1
+        fi
+
+        # Arch GRUB 2.12.r359 explicitly sources /etc/default/grub.d/*.cfg
+        # AFTER /etc/default/grub. Older archRicePack installs can contain
+        # 99-arch-rice-pack.cfg with menu/os-prober settings that override
+        # the base file. Keep a later managed drop-in without rewriting
+        # other user settings. Also set the base file for GRUB variants
+        # that do not support drop-ins.
+        printf '%s\n' '# Arch Rice Bootloader backend timeout policy.' \
+            'GRUB_TIMEOUT_STYLE=hidden' 'GRUB_TIMEOUT=1' \
+            "GRUB_HIDDEN_TIMEOUT=''" "GRUB_HIDDEN_TIMEOUT_QUIET=''" \
+            'GRUB_DISABLE_OS_PROBER=true' >"$new_override" || exit 1
+        sed -E "/$policy_regex/d; /^# Arch Rice Bootloader backend timeout policy\.$/d" \
+            "$defaults" >"$txn/defaults.new" || exit 1
+        cat "$new_override" >>"$txn/defaults.new" || exit 1
+        chmod --reference="$defaults" "$txn/defaults.new" || exit 1
+        chown --reference="$defaults" "$txn/defaults.new" || exit 1
+        chmod 644 "$new_override" || exit 1
+        mv -f -- "$txn/defaults.new" "$defaults" || exit 1
+        defaults_changed=1
+        mv -f -- "$new_override" "$override" || exit 1
+        override_changed=1
+
+        # Never overwrite a working GRUB menu unless generation and syntax
+        # validation succeeded AND the generated policy is actually hidden.
+        if ! grub-mkconfig -o "$new_config"; then
+            warn "grub-mkconfig failed; preserving previous GRUB configuration"
+            exit 1
+        fi
+        if ! grub-script-check "$new_config"; then
+            warn "generated GRUB configuration failed syntax validation"
+            exit 1
+        fi
+        if ! grep -Eq '^[[:space:]]*set[[:space:]]+timeout_style=hidden([[:space:]]|$)' "$new_config" ||
+                ! grep -Eq '^[[:space:]]*set[[:space:]]+timeout=1([[:space:]]|$)' "$new_config"; then
+            warn "generated GRUB menu did not honour the hidden policy; another configuration may override it"
+            exit 1
+        fi
+        mv -f -- "$new_config" "$config" || exit 1
+        committed=1
+        log "GRUB backend configuration validated and installed."
+    )
 }
 
 place_bootloader_first() {
@@ -254,18 +316,27 @@ main() {
     pacman -S --needed --noconfirm dosfstools efibootmgr grub
     ensure_package
     ensure_grub_fallback
-    configure_grub_backend
+    if configure_grub_backend; then
+        :
+    else
+        local backend_status=$?
+        [[ "$backend_status" == 1 ]] || fail "GRUB policy rollback failed; inspect the recovery files before rebooting"
+        [[ -s /boot/grub/grub.cfg ]] && grub-script-check /boot/grub/grub.cfg ||
+            fail "No valid GRUB recovery configuration remains"
+        warn "Keeping the previous working GRUB menu. Continuing with Ploader installation; a second menu may still appear."
+    fi
 
     log "Installing the graphical UEFI boot manager."
     ploader-install --yes
-    [[ -f "$ESP/EFI/ploader/ploader_x64.efi" ]] ||
-        fail "Ploader EFI binary was not installed on the selected ESP"
+    cmp -s "/usr/share/$PACKAGE_NAME/ploader_x64.efi" "$ESP/EFI/ploader/ploader_x64.efi" ||
+        fail "Ploader EFI executable on the ESP does not match the installed package"
+    log "Verified that the installed EFI executable matches the pinned package."
     install -Dm644 "$CONFIG_SOURCE" "$ESP/EFI/ploader/ploader.conf"
 
-    [[ -f "$ESP/EFI/ploader/theme/bg/background.jpg" ]] ||
-        fail "Ploader background is missing after installation"
-    [[ -f "$ESP/EFI/ploader/theme/font.png" ]] ||
-        fail "Ploader font atlas is missing after installation"
+    cmp -s "/usr/share/$PACKAGE_NAME/theme/bg/background.jpg" "$ESP/EFI/ploader/theme/bg/background.jpg" ||
+        fail "Ploader background on the ESP does not match the installed package"
+    cmp -s "/usr/share/$PACKAGE_NAME/theme/font.png" "$ESP/EFI/ploader/theme/font.png" ||
+        fail "Ploader font atlas on the ESP does not match the installed package"
     place_bootloader_first
 
     installed_commit="$(tr -d '[:space:]' \
