@@ -117,7 +117,7 @@ Passwords are set interactively in chroot. After the first boot, log into
 On x86-64 UEFI systems, the macOS-style **Arch Rice Bootloader** is the visible
 ten-second boot picker. The repository builds and installs the exact pinned
 [`arch-bootloader`](https://github.com/ib-hussain/arch-bootloader) revision
-`c02829176db1cd7b31c2d16bc741510362498bea`; it does not follow that
+`b853798293a102abb4fc0cfcfe017b6ca81a6cec`; it does not follow that
 repository's moving `main` branch during installation.
 
 The managed **Arch Linux** entry chainloads
@@ -135,9 +135,11 @@ its recovery menu (Esc during GRUB's hidden timeout) remain available.
 Legacy BIOS cannot execute an EFI application, so BIOS installations retain
 GRUB as their primary bootloader.
 
-The graphical picker retains the firmware's active graphics resolution rather
-than forcing the largest offered GOP mode. This avoids unnecessary graphics
-mode switches on virtual machines. If the picker is invisible, consult
+The managed picker uses `resolution widescreen`. It tries 1920×1080,
+1600×900 and 1280×720 in order, then other widescreen modes. If none
+works, it keeps the active firmware resolution. Ploader scales the
+controls with screen height and centre-crops the wallpaper to fill the
+display without stretching it. If the picker is invisible, consult
 `BootCurrent` in `efibootmgr -v` and enable Ploader's own ESP log temporarily
 with `log_level 2` in `EFI/ploader/ploader.conf`. Linux's journal begins too
 late to show Ploader's graphical initialization.

@@ -10,10 +10,9 @@ Take a VirtualBox snapshot before changing EFI files or firmware variables.
 
 ### Updating an existing UEFI installation
 
-If Ploader already starts but shows multicoloured static behind the icons
-or a green flash before GRUB, run this as your normal user. The new EFI
-binary fixes the memory fill used by the JPEG decoder. Changing the GRUB
-background alone cannot repair the picker.
+To upgrade the graphical picker and enable automatic widescreen selection,
+run this as your normal user. This also includes the JPEG decoder fix for
+multicoloured static and the green flash before GRUB.
 
 ```bash
 cd ~/archRicePack && git pull --ff-only origin main && sudo RICE_TARGET_USER="$(id -un)" bash installation/install-arch-bootloader.sh
@@ -61,7 +60,7 @@ grep '^readonly BOOTLOADER_COMMIT=' installation/install-arch-bootloader.sh
 The pinned revision should be:
 
 ```text
-c02829176db1cd7b31c2d16bc741510362498bea
+b853798293a102abb4fc0cfcfe017b6ca81a6cec
 ```
 
 ### 4. Install the bootloader
@@ -82,9 +81,11 @@ The installer writes the backend policy to both `/etc/default/grub` and
 If the hidden configuration cannot be generated, a valid previous GRUB
 configuration is preserved and Ploader installation continues with an
 explicit warning. A second GRUB menu may remain until the conflict is resolved.
-The ESP normally retains the firmware's active graphics mode rather than
-forcing the largest offered resolution. There is no requirement to clone
-`arch-bootloader` manually.
+Ploader tries 1920×1080, 1600×900 and 1280×720 in order, then other
+widescreen modes offered by the firmware. If none works, it keeps the
+active mode. The wallpaper fills the screen with a centred crop, and
+the controls scale with screen height. No VirtualBox host settings or
+separate `arch-bootloader` checkout are required.
 
 For a non-standard ESP mount, provide its mounted path explicitly:
 
@@ -126,6 +127,16 @@ GRUB fallback. Verify the generated GRUB configuration:
 sudo grep -E 'set timeout_style=hidden|set timeout=1' /boot/grub/grub.cfg
 ```
 
+Check the display settings on the mounted ESP.
+
+```bash
+sudo grep -E '^(resolution|banner_scale|timeout) ' /boot/EFI/ploader/ploader.conf
+```
+
+Expect `resolution widescreen`, `banner_scale fillscreen` and `timeout 10`.
+To keep the firmware's initial resolution, remove the `resolution` line
+from the installed file. Rerunning the installer restores the managed settings.
+
 For the first test boot, optionally enable Ploader diagnostic logging and a
 longer picker timeout (assuming the ESP is mounted at `/boot`):
 
@@ -139,9 +150,10 @@ Reboot only after installation reports success and both EFI files are present:
 sudo reboot
 ```
 
-The [expected picker](https://github.com/ib-hussain/arch-bootloader/blob/c02829176db1cd7b31c2d16bc741510362498bea/docs/uefi-picker.png)
+The [1920×1080 picker](https://github.com/ib-hussain/arch-bootloader/blob/b853798293a102abb4fc0cfcfe017b6ca81a6cec/docs/uefi-picker.png)
 shows the blue Arch wallpaper, Arch icon, selection arrow, utility icons
-and a countdown. Press Enter to boot immediately or wait ten seconds for
+and a countdown. On a [1024×768 display](https://github.com/ib-hussain/arch-bootloader/blob/b853798293a102abb4fc0cfcfe017b6ca81a6cec/docs/uefi-picker-4x3.png),
+the left and right edges of the wallpaper are cropped. Press Enter to boot immediately or wait ten seconds for
 automatic boot. GRUB then loads Linux without a second OS selection.
 Its own wallpaper and kernel loading messages may briefly appear.
 Press Esc during GRUB's hidden one-second timeout for recovery.
@@ -149,7 +161,8 @@ The independent ArchLinux firmware entry also remains available.
 
 If you enabled logging before reboot, read Ploader's UTF-16LE log.
 Check its timestamp and timeout. With logging disabled, an older log may
-still be present. Look for `Decoded banner: 1800x1012` and, if you let the
+still be present. Look for `Active display resolution` to see the actual mode,
+`Decoded banner: 1800x1012` for the source image and, if you let the
 countdown finish, `Menu timeout expired` followed by the GRUB launch.
 
 ```bash
