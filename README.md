@@ -115,9 +115,9 @@ Passwords are set interactively in chroot. After the first boot, log into
 ## Bootloader policy
 
 On x86-64 UEFI systems, the macOS-style **Arch Rice Bootloader** is the visible
-five-second boot picker. The repository builds and installs the exact pinned
+ten-second boot picker. The repository builds and installs the exact pinned
 [`arch-bootloader`](https://github.com/ib-hussain/arch-bootloader) revision
-`6114b5a18dec7c033fb05a9b4ecde6eaab910d59`; it does not follow that
+`c02829176db1cd7b31c2d16bc741510362498bea`; it does not follow that
 repository's moving `main` branch during installation.
 
 The managed **Arch Linux** entry chainloads

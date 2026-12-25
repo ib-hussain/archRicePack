@@ -8,6 +8,21 @@ points.
 
 Take a VirtualBox snapshot before changing EFI files or firmware variables.
 
+### Updating an existing UEFI installation
+
+If Ploader already starts but shows multicoloured static behind the icons
+or a green flash before GRUB, run this as your normal user. The new EFI
+binary fixes the memory fill used by the JPEG decoder. Changing the GRUB
+background alone cannot repair the picker.
+
+```bash
+cd ~/archRicePack && git pull --ff-only origin main && sudo RICE_TARGET_USER="$(id -un)" bash installation/install-arch-bootloader.sh
+```
+
+This refreshes the managed `ploader.conf`, including the ten-second timeout,
+and replaces any local diagnostic settings. Check the installed revision
+and EFI files in step 5 before rebooting. No manual GRUB reinstall is needed.
+
 ### 1. Confirm that the VM is booted in UEFI mode
 
 ```bash
@@ -46,7 +61,7 @@ grep '^readonly BOOTLOADER_COMMIT=' installation/install-arch-bootloader.sh
 The pinned revision should be:
 
 ```text
-6114b5a18dec7c033fb05a9b4ecde6eaab910d59
+c02829176db1cd7b31c2d16bc741510362498bea
 ```
 
 ### 4. Install the bootloader
@@ -124,22 +139,28 @@ Reboot only after installation reports success and both EFI files are present:
 sudo reboot
 ```
 
-The expected result is a visible Arch Rice Bootloader picker with its
-wallpaper and icons, followed by Arch Linux booting through GRUB without a
-second OS selection. GRUB can still be selected separately from the firmware
-boot menu; press Esc during its hidden timeout to access its recovery menu.
+The [expected picker](https://github.com/ib-hussain/arch-bootloader/blob/c02829176db1cd7b31c2d16bc741510362498bea/docs/uefi-picker.png)
+shows the blue Arch wallpaper, Arch icon, selection arrow, utility icons
+and a countdown. Press Enter to boot immediately or wait ten seconds for
+automatic boot. GRUB then loads Linux without a second OS selection.
+Its own wallpaper and kernel loading messages may briefly appear.
+Press Esc during GRUB's hidden one-second timeout for recovery.
+The independent ArchLinux firmware entry also remains available.
 
-After the test, retrieve Ploader's UTF-16LE log rather than the Linux journal:
+If you enabled logging before reboot, read Ploader's UTF-16LE log.
+Check its timestamp and timeout. With logging disabled, an older log may
+still be present. Look for `Decoded banner: 1800x1012` and, if you let the
+countdown finish, `Menu timeout expired` followed by the GRUB launch.
 
 ```bash
 sudo bash -c 'for f in /boot/EFI/ploader/ploader.log /boot/ploader.log; do if [[ -f "$f" ]]; then echo "=== $f ==="; iconv -f UTF-16LE -t UTF-8 "$f"; fi; done'
 ```
 
-Once the graphical boot is verified, restore the normal five-second timeout
+Once the graphical boot is verified, restore the normal ten-second timeout
 and disable logging:
 
 ```bash
-sudo sed -i -E 's/^timeout[[:space:]]+.*/timeout 5/; /^[[:space:]]*log_level[[:space:]]/d' /boot/EFI/ploader/ploader.conf
+sudo sed -i -E 's/^timeout[[:space:]]+.*/timeout 10/; /^[[:space:]]*log_level[[:space:]]/d' /boot/EFI/ploader/ploader.conf
 ```
 
 For an ESP mounted elsewhere, substitute its actual mount point in the
