@@ -261,6 +261,15 @@ PY
 
 sanitize_extension_state
 
+# The integrated title bar uses product icons when window.controlsStyle is
+# custom. Install the local theme even when the Marketplace is unavailable.
+if code --install-extension "$VSCODE_SOURCE/mactahoe-window-controls.vsix"; then
+    log "Installed MacTahoe window controls for the VS Code title bar."
+else
+    warn "Could not install MacTahoe window controls. VS Code will use its default icons."
+    EXTENSION_FAILURES=$((EXTENSION_FAILURES + 1))
+fi
+
 if [[ -f "$VSCODE_EXTENSION_LIST" ]]; then
     if ! installed_extensions="$(code --list-extensions 2>>"$LOG_FILE")"; then
         fail "VS Code's extension CLI could not read its Linux extension state. Review $LOG_FILE."

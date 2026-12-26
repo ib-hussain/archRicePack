@@ -1,6 +1,7 @@
 {
-  "window.titleBarStyle": "native",
-  "window.customTitleBarVisibility": "never",
+  "window.titleBarStyle": "custom",
+  "window.controlsStyle": "custom",
+  "workbench.productIconTheme": "mactahoe-window-controls",
   "security.workspace.trust.untrustedFiles": "open",
   "editor.unicodeHighlight.invisibleCharacters": false,
   "redhat.telemetry.enabled": true,

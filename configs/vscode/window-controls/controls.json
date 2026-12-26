@@ -1,0 +1,14 @@
+{
+  "fonts": [
+    {
+      "id": "mactahoe-controls",
+      "src": [{ "path": "./controls.ttf", "format": "truetype" }]
+    }
+  ],
+  "iconDefinitions": {
+    "chrome-minimize": { "fontCharacter": "\\e001" },
+    "chrome-maximize": { "fontCharacter": "\\e002" },
+    "chrome-restore":  { "fontCharacter": "\\e002" },
+    "chrome-close":    { "fontCharacter": "\\e003" }
+  }
+}

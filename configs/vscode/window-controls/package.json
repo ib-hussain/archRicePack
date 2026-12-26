@@ -1,0 +1,21 @@
+{
+  "name": "mactahoe-window-controls",
+  "displayName": "MacTahoe Window Controls",
+  "description": "Yellow, green and red controls for the integrated VS Code title bar.",
+  "publisher": "ib-hussain",
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
+  "repository": { "type": "git", "url": "https://github.com/ib-hussain/archRicePack.git" },
+  "engines": { "vscode": "^1.98.0" },
+  "categories": ["Themes"],
+  "files": ["controls.json", "controls.ttf"],
+  "contributes": {
+    "productIconThemes": [
+      {
+        "id": "mactahoe-window-controls",
+        "label": "MacTahoe Window Controls",
+        "path": "./controls.json"
+      }
+    ]
+  }
+}
