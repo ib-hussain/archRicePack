@@ -74,7 +74,8 @@ class IBToolsExtension(GObject.GObject, Nautilus.MenuProvider):
             )
             return
 
-        try: subprocess.Popen( ["env DRI_PRIME=0 __NV_PRIME_RENDER_OFFLOAD=0 __GLX_VENDOR_LIBRARY_NAME=mesa", code, "--new-window ", os.fspath(path)] )
+        try: subprocess.Popen( [code, "--new-window ", os.fspath(path)] )
+        # "env DRI_PRIME=0 __NV_PRIME_RENDER_OFFLOAD=0 __GLX_VENDOR_LIBRARY_NAME=mesa code --new-window %F
         except OSError as error:
             LOGGER.exception("Could not start VS Code")
             self._notify("Open with Code", f"Could not start VS Code: {error}")

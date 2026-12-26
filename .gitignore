@@ -22,3 +22,4 @@ arch_ubuntu_project_handoff.md
 
 /configs/vscode/window-controls/node_modules/
 /configs/vscode/window-controls/.venv/
+mactahoe-window-control*.vsix
