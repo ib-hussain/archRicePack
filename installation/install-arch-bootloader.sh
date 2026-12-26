@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 
 readonly BOOTLOADER_REPO="${RICE_BOOTLOADER_REPO:-https://github.com/ib-hussain/arch-bootloader.git}"
-readonly BOOTLOADER_COMMIT="db8bb84b8ee67c95434762aa1f2a9a06a3fc80c4"
+readonly BOOTLOADER_COMMIT="16d295b951649c40119c8c284562edb04f92aaf7"
 readonly PACKAGE_NAME="arch-rice-bootloader"
 readonly CONFIG_SOURCE="$REPO_ROOT/configs/bootloader/ploader.conf"
 readonly TARGET_USER="${RICE_TARGET_USER:-${SUDO_USER:-ibrahim}}"

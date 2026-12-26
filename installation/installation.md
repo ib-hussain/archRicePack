@@ -25,7 +25,7 @@ and EFI files in step 5 before rebooting. No manual GRUB reinstall is needed.
 
 ### What changes after selecting Arch
 
-![Arch Rice splash captured in a UEFI VM](https://raw.githubusercontent.com/ib-hussain/arch-bootloader/db8bb84b8ee67c95434762aa1f2a9a06a3fc80c4/docs/arch-splash.png)
+![1280×720 Arch Rice splash captured in a UEFI VM](https://raw.githubusercontent.com/ib-hussain/arch-bootloader/16d295b951649c40119c8c284562edb04f92aaf7/docs/arch-splash.png)
 
 Both Enter and automatic selection draw the white Arch mark and the start
 of the bar on black. Hidden GRUB displays a matching still and keeps the
@@ -80,7 +80,7 @@ grep '^readonly BOOTLOADER_COMMIT=' installation/install-arch-bootloader.sh
 The pinned revision should be:
 
 ```text
-db8bb84b8ee67c95434762aa1f2a9a06a3fc80c4
+16d295b951649c40119c8c284562edb04f92aaf7
 ```
 
 ### 4. Install the bootloader
@@ -101,9 +101,11 @@ The installer writes the backend policy to both `/etc/default/grub` and
 If the hidden configuration cannot be generated, a valid previous GRUB
 configuration is preserved and Ploader installation continues with an
 explicit warning. A second GRUB menu may remain until the conflict is resolved.
-Ploader tries 1920×1080, 1600×900 and 1280×720 in order, then other
-widescreen modes offered by the firmware. If none works, it keeps the
-active mode. The wallpaper fills the screen with a centred crop, and
+Ploader defaults to 1280×720 and only requests modes within those
+dimensions. It prefers smaller widescreen modes over other shapes.
+If all candidates fail, it leaves the firmware mode unchanged.
+GRUB starts with 1280×720 and retains the separate fallback order in
+`installation/splash/grub.cfg` if that mode is unavailable. The wallpaper fills the screen with a centred crop, and
 the controls scale with screen height. No VirtualBox host settings or
 separate `arch-bootloader` checkout are required.
 
@@ -184,9 +186,9 @@ Reboot only after installation reports success and both EFI files are present:
 sudo reboot
 ```
 
-The [1920×1080 picker](https://github.com/ib-hussain/arch-bootloader/blob/db8bb84b8ee67c95434762aa1f2a9a06a3fc80c4/docs/uefi-picker.png)
+The [1280×720 picker](https://github.com/ib-hussain/arch-bootloader/blob/16d295b951649c40119c8c284562edb04f92aaf7/docs/uefi-picker.png)
 shows the blue Arch wallpaper, Arch icon, selection arrow, utility icons
-and a countdown. On a [1024×768 display](https://github.com/ib-hussain/arch-bootloader/blob/db8bb84b8ee67c95434762aa1f2a9a06a3fc80c4/docs/uefi-picker-4x3.png),
+and a countdown. On a [1024×768 display](https://github.com/ib-hussain/arch-bootloader/blob/16d295b951649c40119c8c284562edb04f92aaf7/docs/uefi-picker-4x3.png),
 the left and right edges of the wallpaper are cropped. Press Enter to boot immediately or wait ten seconds for
 automatic boot. GRUB then loads Linux without a second OS selection.
 The Arch logo should stay on black through normal startup.
