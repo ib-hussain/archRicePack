@@ -238,10 +238,10 @@ delegates.
 | 04 | `04-configure-gnome-x11.sh` | Install/verify Xorg and disable GDM Wayland |
 | 05 | `05-restore-themes-and-configs.sh` | Validate copied configuration and Arch-specific paths |
 | 06 | `06-setup-terminal.sh` | Install Bash, Fastfetch, fonts, pyenv, and terminal helpers |
-| 07 | `07-load-dconf-settings.sh` | Load the complete dconf snapshot |
+| 07 | `07-load-dconf-settings.sh` | Load the complete dconf snapshot and [right-side window controls](docs/window-controls.md) |
 | 08 | `08-setup-extensions.sh` | Reconcile extension code and enabled/disabled inventories |
 | 09 | `09-setup-bootloader-gdm-wallpaper.sh` | Install Ploader/GRUB, account, and wallpaper assets |
-| 10 | `10-setup-vscode.sh` | Restore VS Code and Nautilus integration |
+| 10 | `10-setup-vscode.sh` | Restore VS Code, [MacTahoe window controls](docs/window-controls.md) and Nautilus integration |
 | 11 | `11-setup-local-ai-ollama-openwebui.sh` | Optional Ollama/Open WebUI installation |
 | 12 | `12-system-stability.sh` | Verify snapshot policy and desktop prerequisites |
 | 13 | `13-install-power-profiles.sh` | Install the five-mode power menu |
