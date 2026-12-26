@@ -5,6 +5,7 @@ set -Eeuo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 temp="$(mktemp -d)"
 trap 'rm -rf -- "$temp"' EXIT
+SCRIPT_DIR="$root/installation"
 source <(sed -n '/^configure_grub_backend() {$/,/^}$/p' "$root/installation/install-arch-bootloader.sh")
 log() { :; }
 warn() { :; }
@@ -35,6 +36,16 @@ grub-mkconfig() (
     # Model the 30_os-prober hook refusing to scan only if configured true.
     printf '# GRUB_DISABLE_OS_PROBER=%s\nmenuentry Arch {}\n' \
         "${GRUB_DISABLE_OS_PROBER:-false}" >>"$2"
+    cat >>"$2" <<EOF
+background_image -m stretch "$GRUB_BACKGROUND"
+### BEGIN /etc/grub.d/10_linux ###
+set gfxpayload=$GRUB_GFXPAYLOAD_LINUX
+echo 'Loading Linux linux-lts ...'
+linux /vmlinuz-linux-lts root=/dev/vda2 $GRUB_CMDLINE_LINUX_DEFAULT
+echo 'Loading initial ramdisk ...'
+initrd /intel-ucode.img /initramfs-linux-lts.img
+### END /etc/grub.d/10_linux ###
+EOF
 )
 grub-script-check() { [[ "${FAIL_CHECK:-0}" != 1 ]]; }
 
@@ -69,6 +80,8 @@ grep -Fxq 'GRUB_DISABLE_OS_PROBER=true' "$override"
 grep -Eq '^[[:space:]]*set timeout_style=hidden$' "$config"
 grep -Eq '^[[:space:]]*set timeout=1$' "$config"
 grep -Fxq '# GRUB_DISABLE_OS_PROBER=true' "$config"
+grep -Fxq 'linux /vmlinuz-linux-lts root=/dev/vda2 quiet splash plymouth.use-simpledrm' "$config"
+! grep -q 'Loading ' "$config" || exit 1
 cmp "$temp/orig-legacy" "$legacy"
 cmp "$defaults.pre-arch-rice-backend" "$temp/orig-defaults"
 cmp "$config.pre-arch-rice-backend" "$temp/orig-config"

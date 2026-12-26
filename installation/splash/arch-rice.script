@@ -1,0 +1,88 @@
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+logo = Image("logo.png");
+track = Image("track.png");
+fill = Image("fill.png");
+mark = Sprite();
+rail = Sprite();
+bar = Sprite();
+dialog = Sprite();
+notice = Sprite();
+fraction = 0.125;
+width = 0;
+height = 0;
+
+fun paint_bar() {
+    local.pixels = Math.Int(global.length * global.fraction);
+    if (local.pixels != global.drawn) {
+        global.drawn = local.pixels;
+        global.bar.SetImage(global.fill.Scale(local.pixels, global.thickness));
+    }
+}
+
+fun layout() {
+    if (Window.GetWidth() == global.width && Window.GetHeight() == global.height)
+        return;
+    global.width = Window.GetWidth();
+    global.height = Window.GetHeight();
+    local.size = Math.Int(global.height * 0.15);
+    global.length = Math.Int(global.height * 0.32);
+    global.thickness = Math.Int(global.height * 0.009);
+    if (global.thickness < 1) global.thickness = 1;
+    local.x = Math.Int((global.width - global.length) / 2);
+    local.y = Math.Int(global.height * 0.78);
+    global.mark.SetImage(global.logo.Scale(local.size, local.size));
+    global.mark.SetPosition(Math.Int((global.width - local.size) / 2),
+                            Math.Int(global.height * 0.53) - Math.Int(local.size / 2), 1);
+    global.rail.SetImage(global.track.Scale(global.length, global.thickness));
+    global.rail.SetPosition(local.x, local.y, 2);
+    global.bar.SetPosition(local.x, local.y, 3);
+    global.drawn = -1;
+    paint_bar();
+}
+layout();
+Plymouth.SetRefreshFunction(layout);
+
+# Progress is Plymouth's estimate. Never move backward on a root switch.
+fun progress(duration, value) {
+    local.next = 0.125 + 0.855 * value;
+    if (local.next > global.fraction && local.next <= 1) {
+        global.fraction = local.next;
+        paint_bar();
+    }
+}
+fun finish() {
+    global.fraction = 1;
+    paint_bar();
+}
+Plymouth.SetBootProgressFunction(progress);
+Plymouth.SetQuitFunction(finish);
+
+# Explicit requests for interaction must stay readable, including LUKS.
+fun show_text(sprite, text, y) {
+    local.label = Image.Text(text, 1, 1, 1);
+    if (local.label.GetWidth() > global.width * 0.96)
+        local.label = local.label.Scale(Math.Int(global.width * 0.96),
+            Math.Int(local.label.GetHeight() * global.width * 0.96 / local.label.GetWidth()));
+    sprite.SetImage(local.label);
+    sprite.SetPosition((global.width - local.label.GetWidth()) / 2, global.height * y, 5);
+    sprite.SetOpacity(1);
+}
+fun password(prompt, bullets) {
+    if (!prompt) prompt = "Password";
+    local.mask = "";
+    for (local.i = 0; local.i < bullets; local.i++) local.mask += "*";
+    show_text(global.dialog, prompt + " " + local.mask, 0.66);
+}
+fun question(prompt, answer) {
+    show_text(global.dialog, prompt + " " + answer, 0.66);
+}
+fun normal() { global.dialog.SetOpacity(0); }
+fun message(text) { show_text(global.notice, text, 0.86); }
+fun clear_message(text) { global.notice.SetOpacity(0); }
+Plymouth.SetDisplayPasswordFunction(password);
+Plymouth.SetDisplayQuestionFunction(question);
+Plymouth.SetDisplayNormalFunction(normal);
+Plymouth.SetDisplayMessageFunction(message);
+Plymouth.SetHideMessageFunction(clear_message);

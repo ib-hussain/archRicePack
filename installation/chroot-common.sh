@@ -88,7 +88,6 @@ GRUB_DEFAULT=saved
 GRUB_SAVEDEFAULT=true
 GRUB_COLOR_NORMAL="light-blue/black"
 GRUB_COLOR_HIGHLIGHT="light-cyan/blue"
-GRUB_INIT_TUNE="480 440 1"
 GRUBCFG
 if [[ "$BOOT_MODE" == "uefi" ]]; then
     # Ploader is the visible menu. GRUB stays hidden unless Esc is pressed,
@@ -100,12 +99,13 @@ if [[ "$BOOT_MODE" == "uefi" ]]; then
         >>/etc/default/grub.d/99-arch-rice-pack.cfg
 else
     printf '%s\n' \
+        'GRUB_INIT_TUNE="480 440 1"' \
         'GRUB_TIMEOUT_STYLE=menu' \
         'GRUB_TIMEOUT=3' \
         'GRUB_DISABLE_OS_PROBER=false' \
         >>/etc/default/grub.d/99-arch-rice-pack.cfg
 fi
-if [[ -f "$USER_REPO/assets/bg.png" ]]; then
+if [[ "$BOOT_MODE" != "uefi" && -f "$USER_REPO/assets/bg.png" ]]; then
     install -Dm644 "$USER_REPO/assets/bg.png" /boot/grub/bg.png
     printf '%s\n' 'GRUB_BACKGROUND="/boot/grub/bg.png"' \
         >>/etc/default/grub.d/99-arch-rice-pack.cfg

@@ -10,9 +10,10 @@ Take a VirtualBox snapshot before changing EFI files or firmware variables.
 
 ### Updating an existing UEFI installation
 
-To upgrade the graphical picker and enable automatic widescreen selection,
-run this as your normal user. This also includes the JPEG decoder fix for
-multicoloured static and the green flash before GRUB.
+To upgrade the picker and install the Arch startup splash, run the following
+as your normal user. Leave room in `/boot` for larger initramfs images and
+in `/var/tmp` for temporary backups. The installer rebuilds each standard
+`linux*.preset`, including `linux-lts` and its configured fallback.
 
 ```bash
 cd ~/archRicePack && git pull --ff-only origin main && sudo RICE_TARGET_USER="$(id -un)" bash installation/install-arch-bootloader.sh
@@ -21,6 +22,25 @@ cd ~/archRicePack && git pull --ff-only origin main && sudo RICE_TARGET_USER="$(
 This refreshes the managed `ploader.conf`, including the ten-second timeout,
 and replaces any local diagnostic settings. Check the installed revision
 and EFI files in step 5 before rebooting. No manual GRUB reinstall is needed.
+
+### What changes after selecting Arch
+
+![Arch Rice splash captured in a UEFI VM](https://raw.githubusercontent.com/ib-hussain/arch-bootloader/db8bb84b8ee67c95434762aa1f2a9a06a3fc80c4/docs/arch-splash.png)
+
+Both Enter and automatic selection draw the white Arch mark and the start
+of the bar on black. Hidden GRUB displays a matching still and keeps the
+graphics mode. Plymouth then advances the bar using its startup estimate.
+The first part can stay still while GRUB reads the kernel and initramfs.
+There is no added wait. A graphics driver mode change can briefly blank the
+display. Other OS entries keep their own boot screens.
+
+The installer sets the `arch-rice` Plymouth theme, adds a mkinitcpio drop-in
+at `/etc/mkinitcpio.conf.d/90-arch-rice.conf` and checks the rebuilt primary
+images for the script, graphics and prompt fonts. The hook runs after
+`systemd` or `udev` and before standard disk unlocking. Custom presets
+using an explicit configuration may skip drop-ins. If the rebuild or image
+check fails, the installer attempts to restore the original images and
+splash files. Resolve the error before rebooting.
 
 ### 1. Confirm that the VM is booted in UEFI mode
 
@@ -60,7 +80,7 @@ grep '^readonly BOOTLOADER_COMMIT=' installation/install-arch-bootloader.sh
 The pinned revision should be:
 
 ```text
-b853798293a102abb4fc0cfcfe017b6ca81a6cec
+db8bb84b8ee67c95434762aa1f2a9a06a3fc80c4
 ```
 
 ### 4. Install the bootloader
@@ -127,6 +147,20 @@ GRUB fallback. Verify the generated GRUB configuration:
 sudo grep -E 'set timeout_style=hidden|set timeout=1' /boot/grub/grub.cfg
 ```
 
+For the standard LTS install, check the splash files and kernel arguments.
+
+```bash
+plymouth-set-default-theme
+sudo lsinitcpio /boot/initramfs-linux-lts.img | grep -F 'arch-rice/arch-rice.script'
+sudo grep -E 'background_image .*arch-rice[.]png|set gfxpayload=keep|^[[:space:]]*linux[[:space:]].*splash' /boot/grub/grub.cfg
+```
+
+Expect `arch-rice`, the embedded theme script, the matching background,
+`gfxpayload=keep` and `quiet splash` on the normal Linux entry. A manual
+`grub-mkconfig` can restore the two routine loading messages. Rerun the
+upgrade command above to regenerate the quiet entries. The installer leaves
+the distribution's GRUB generator scripts untouched.
+
 Check the display settings on the mounted ESP.
 
 ```bash
@@ -150,14 +184,18 @@ Reboot only after installation reports success and both EFI files are present:
 sudo reboot
 ```
 
-The [1920×1080 picker](https://github.com/ib-hussain/arch-bootloader/blob/b853798293a102abb4fc0cfcfe017b6ca81a6cec/docs/uefi-picker.png)
+The [1920×1080 picker](https://github.com/ib-hussain/arch-bootloader/blob/db8bb84b8ee67c95434762aa1f2a9a06a3fc80c4/docs/uefi-picker.png)
 shows the blue Arch wallpaper, Arch icon, selection arrow, utility icons
-and a countdown. On a [1024×768 display](https://github.com/ib-hussain/arch-bootloader/blob/b853798293a102abb4fc0cfcfe017b6ca81a6cec/docs/uefi-picker-4x3.png),
+and a countdown. On a [1024×768 display](https://github.com/ib-hussain/arch-bootloader/blob/db8bb84b8ee67c95434762aa1f2a9a06a3fc80c4/docs/uefi-picker-4x3.png),
 the left and right edges of the wallpaper are cropped. Press Enter to boot immediately or wait ten seconds for
 automatic boot. GRUB then loads Linux without a second OS selection.
-Its own wallpaper and kernel loading messages may briefly appear.
+The Arch logo should stay on black through normal startup.
 Press Esc during GRUB's hidden one-second timeout for recovery.
 The independent ArchLinux firmware entry also remains available.
+To debug a boot, press Esc while Plymouth is running for details. To disable
+the splash once, open GRUB with Esc, press `e`, remove `quiet splash` from
+the Linux line, append `plymouth.enable=0`, and press Ctrl+X. Disk unlock
+and other interactive requests still appear when the system needs input.
 
 If you enabled logging before reboot, read Ploader's UTF-16LE log.
 Check its timestamp and timeout. With logging disabled, an older log may

@@ -117,8 +117,13 @@ Passwords are set interactively in chroot. After the first boot, log into
 On x86-64 UEFI systems, the macOS-style **Arch Rice Bootloader** is the visible
 ten-second boot picker. The repository builds and installs the exact pinned
 [`arch-bootloader`](https://github.com/ib-hussain/arch-bootloader) revision
-`b853798293a102abb4fc0cfcfe017b6ca81a6cec`; it does not follow that
+`db8bb84b8ee67c95434762aa1f2a9a06a3fc80c4`; it does not follow that
 repository's moving `main` branch during installation.
+
+After **Arch Linux** is selected, Ploader displays a white Arch mark
+and a thin progress bar on black. GRUB uses a matching still frame, then
+Plymouth in the initramfs advances the bar. This requires standard Arch
+mkinitcpio Linux presets. See the [upgrade and recovery instructions](installation/installation.md).
 
 The managed **Arch Linux** entry chainloads
 `\EFI\ArchLinux\grubx64.efi`. GRUB stays installed with a hidden one-second

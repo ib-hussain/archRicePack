@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 
 readonly BOOTLOADER_REPO="${RICE_BOOTLOADER_REPO:-https://github.com/ib-hussain/arch-bootloader.git}"
-readonly BOOTLOADER_COMMIT="b853798293a102abb4fc0cfcfe017b6ca81a6cec"
+readonly BOOTLOADER_COMMIT="db8bb84b8ee67c95434762aa1f2a9a06a3fc80c4"
 readonly PACKAGE_NAME="arch-rice-bootloader"
 readonly CONFIG_SOURCE="$REPO_ROOT/configs/bootloader/ploader.conf"
 readonly TARGET_USER="${RICE_TARGET_USER:-${SUDO_USER:-ibrahim}}"
@@ -232,6 +232,7 @@ configure_grub_backend() {
         sed -E "/$policy_regex/d; /^# Arch Rice Bootloader backend timeout policy\.$/d" \
             "$defaults" >"$txn/defaults.new" || exit 1
         cat "$new_override" >>"$txn/defaults.new" || exit 1
+        cat "$SCRIPT_DIR/splash/grub.cfg" >>"$new_override" || exit 1
         chmod --reference="$defaults" "$txn/defaults.new" || exit 1
         chown --reference="$defaults" "$txn/defaults.new" || exit 1
         chmod 644 "$new_override" || exit 1
@@ -246,6 +247,15 @@ configure_grub_backend() {
             warn "grub-mkconfig failed; preserving previous GRUB configuration"
             exit 1
         fi
+        # Only remove Arch's two informational echoes in normal splash entries.
+        # Leave the packaged generator and rescue entries intact.
+        if ! awk -f "$SCRIPT_DIR/splash/quiet-linux.awk" "$new_config" >"$txn/quiet.cfg" ||
+                ! grep -Eq '^[[:space:]]*background_image .*arch-rice[.]png' "$txn/quiet.cfg" ||
+                ! grep -Eq '^[[:space:]]*set gfxpayload=keep' "$txn/quiet.cfg"; then
+            warn "GRUB did not generate the expected Arch splash and graphics settings"
+            exit 1
+        fi
+        cat "$txn/quiet.cfg" >"$new_config" || exit 1
         if ! grub-script-check "$new_config"; then
             warn "generated GRUB configuration failed syntax validation"
             exit 1
@@ -313,9 +323,13 @@ main() {
         fail "could not find a mounted FAT ESP at /boot, /boot/efi, or /efi; set RICE_ESP_MOUNT"
     log "Using EFI System Partition mounted at $ESP."
 
-    pacman -S --needed --noconfirm dosfstools efibootmgr grub
+    command -v mkinitcpio >/dev/null && command -v lsinitcpio >/dev/null ||
+        fail "Arch Rice UEFI splash requires the standard mkinitcpio initramfs setup."
+    pacman -S --needed --noconfirm dosfstools efibootmgr grub plymouth ttf-dejavu
     ensure_package
     ensure_grub_fallback
+    log "Installing the Arch splash and rebuilding Linux initramfs images."
+    bash "$SCRIPT_DIR/splash/install.sh"
     if configure_grub_backend; then
         :
     else
@@ -337,6 +351,8 @@ main() {
         fail "Ploader background on the ESP does not match the installed package"
     cmp -s "/usr/share/$PACKAGE_NAME/theme/font.png" "$ESP/EFI/ploader/theme/font.png" ||
         fail "Ploader font atlas on the ESP does not match the installed package"
+    cmp -s "/usr/share/$PACKAGE_NAME/theme/splash/logo.png" "$ESP/EFI/ploader/theme/splash/logo.png" ||
+        fail "Arch splash logo on the ESP does not match the installed package"
     place_bootloader_first
 
     installed_commit="$(tr -d '[:space:]' \

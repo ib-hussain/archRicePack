@@ -20,6 +20,8 @@ readonly SERVICE_SOURCE="$REPO_ROOT/home-dir/.config/systemd/user/rice-wallpaper
 readonly SERVICE_DEST="$TARGET_HOME/.config/systemd/user/rice-wallpaper-rotator.service"
 
 install_grub_artwork() {
+    # The UEFI installer owns the Arch splash and staged GRUB generation.
+    [[ ! -d /sys/firmware/efi ]] || return 0
     local generated_config=""
     local -a grub_settings=(
         '# Managed by archRicePack.'
@@ -42,19 +44,11 @@ install_grub_artwork() {
     log "Installing the GRUB background through an idempotent configuration drop-in."
     run_root install -Dm644 "$REPO_ROOT/assets/bg.png" /boot/grub/bg.png
     run_root install -d -m755 /etc/default/grub.d
-    if [[ -d /sys/firmware/efi ]]; then
-        grub_settings+=(
-            'GRUB_TIMEOUT_STYLE=hidden'
-            'GRUB_TIMEOUT=1'
-            'GRUB_DISABLE_OS_PROBER=true'
-        )
-    else
-        grub_settings+=(
-            'GRUB_TIMEOUT_STYLE=menu'
-            'GRUB_TIMEOUT=3'
-            'GRUB_DISABLE_OS_PROBER=false'
-        )
-    fi
+    grub_settings+=(
+        'GRUB_TIMEOUT_STYLE=menu'
+        'GRUB_TIMEOUT=3'
+        'GRUB_DISABLE_OS_PROBER=false'
+    )
     printf '%s\n' "${grub_settings[@]}" |
         run_root tee /etc/default/grub.d/99-arch-rice-pack.cfg >/dev/null
 

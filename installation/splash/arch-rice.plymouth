@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Arch Rice
+Description=Continue the Arch picker splash during Linux startup
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/arch-rice
+ScriptFile=/usr/share/plymouth/themes/arch-rice/arch-rice.script
