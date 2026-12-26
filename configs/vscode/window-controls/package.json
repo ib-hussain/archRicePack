@@ -1,14 +1,27 @@
 {
   "name": "mactahoe-window-controls",
   "displayName": "MacTahoe Window Controls",
-  "description": "Yellow, green and red controls for the integrated VS Code title bar.",
+  "description": "MacTahoe window controls with automatic hover and pressed images for desktop VS Code on Windows and Linux X11.",
   "publisher": "ib-hussain",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "license": "GPL-3.0-only",
-  "repository": { "type": "git", "url": "https://github.com/ib-hussain/archRicePack.git" },
-  "engines": { "vscode": "^1.98.0" },
-  "categories": ["Themes"],
-  "files": ["controls.json", "controls.ttf"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ib-hussain/archRicePack.git"
+  },
+  "engines": {
+    "vscode": "^1.98.0"
+  },
+  "categories": [
+    "Themes"
+  ],
+  "files": [
+    "controls.json",
+    "controls.ttf",
+    "extension.js",
+    "hover.py",
+    "xfwm4/*.png"
+  ],
   "contributes": {
     "productIconThemes": [
       {
@@ -16,6 +29,53 @@
         "label": "MacTahoe Window Controls",
         "path": "./controls.json"
       }
-    ]
+    ],
+    "commands": [
+      {
+        "command": "mactahoe.restartHover",
+        "title": "Restart Hover",
+        "category": "MacTahoe"
+      }
+    ],
+    "configuration": {
+      "title": "MacTahoe Window Controls",
+      "properties": {
+        "mactahoe.hoverMode": {
+          "type": "string",
+          "scope": "application",
+          "enum": [
+            "fixed",
+            "automatic",
+            "off"
+          ],
+          "default": "fixed",
+          "description": "Fixed uses the blue integrated title bar without screen capture. Automatic checks visible title bar pixels to locate the three circles. Off keeps static icons."
+        },
+        "mactahoe.scale": {
+          "type": "number",
+          "scope": "application",
+          "default": 1,
+          "minimum": 0.65,
+          "maximum": 2.5,
+          "description": "Button scale in fixed mode. Use 1 for 100% and 1.25 for 125%."
+        },
+        "mactahoe.pythonPath": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Absolute local Python executable path with PySide6 installed. Leave empty for python.exe on Windows or /usr/bin/python3 on Linux."
+        }
+      }
+    }
+  },
+  "main": "./extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "scripts": {
+    "vscode:prepublish": "node prepare-assets.js"
   }
 }

@@ -22,10 +22,19 @@ class WindowControls(unittest.TestCase):
 
     def test_packaged_icons(self):
         with ZipFile(CODE / "mactahoe-window-controls.vsix") as package:
-            for name in ("controls.json", "package.json", "controls.ttf"):
+            for name in ("controls.json", "package.json", "controls.ttf", "hover.py", "extension.js"):
                 self.assertEqual(package.read("extension/" + name),
                                  (CODE / "window-controls" / name).read_bytes())
             manifest = json.loads(package.read("extension/package.json"))
+            self.assertIn("onStartupFinished", manifest["activationEvents"])
+            self.assertEqual(manifest["extensionKind"], ["ui"])
+            self.assertEqual(manifest["contributes"]["configuration"]["properties"]
+                             ["mactahoe.hoverMode"]["default"], "fixed")
+            assets = ROOT / "home-dir/.local/share/themes/MacTahoe-Dark-blue-hdpi/xfwm4"
+            for action in ("hide", "maximize", "maximize-toggled", "close"):
+                for state in ("prelight", "pressed"):
+                    name = f"{action}-{state}.png"
+                    self.assertEqual(package.read("extension/xfwm4/" + name), (assets / name).read_bytes())
             theme = json.loads(package.read("extension/controls.json"))
             font = ImageFont.truetype(BytesIO(package.read("extension/controls.ttf")), 16)
         theme_id = manifest["contributes"]["productIconThemes"][0]["id"]

@@ -19,3 +19,5 @@ temp.*
 **/.env
 **/.env.local
 arch_ubuntu_project_handoff.md
+
+/configs/vscode/window-controls/xfwm4/

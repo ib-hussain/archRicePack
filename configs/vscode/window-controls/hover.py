@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import signal
 import sys
+import threading
 from functools import lru_cache
 from time import monotonic
 
@@ -318,11 +319,41 @@ class Hover:
         self.report(f"{action} {'pressed' if pressed else 'hover'} at {cell.x()},{cell.y()}")
 
 
+class HostControl:
+    """Pause when this window loses focus. Exit when the host pipe closes."""
+    def __init__(self, app, hover):
+        self.app, self.hover = app, hover
+        self.state = b"1"
+        self.timer = QTimer()
+        self.timer.timeout.connect(self.sync)
+        self.timer.start(40)
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        try:
+            while data := os.read(0, 256):
+                self.state = data[-1:]
+        except OSError:
+            pass
+        finally:
+            self.state = b""
+
+    def sync(self):
+        if not self.state:
+            self.app.quit()
+        elif self.state == b"0" and self.hover.timer.isActive():
+            self.hover.hide()
+            self.hover.timer.stop()
+        elif self.state == b"1" and not self.hover.timer.isActive():
+            self.hover.timer.start(45)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixed", type=float, nargs="?", const=1.0, metavar="SCALE",
                         help="Blue 46 × 35 Code buttons. No screen reads. Default scale 1.")
     parser.add_argument("--debug", action="store_true", help="Print match and hover status.")
+    parser.add_argument("--managed", action="store_true", help=argparse.SUPPRESS)
     options = parser.parse_args()
     if options.fixed is not None and not 0.65 <= options.fixed <= 2.5:
         parser.error("Use a scale between 0.65 and 2.5.")
@@ -341,9 +372,12 @@ def main():
             sprite(action, state, 14)
     app.setQuitOnLastWindowClosed(False)
     hover = Hover(current, options.fixed, options.debug)
+    if options.managed:
+        hover.host = HostControl(app, hover)
     signal.signal(signal.SIGINT, lambda *_: app.quit())
     mode = f"fixed blue, scale {options.fixed:g}" if options.fixed else "automatic"
-    print(f"MacTahoe Hover 1.1 ({mode}). Focus Code. Ctrl+C here to stop.", flush=True)
+    status = "Managed by VS Code." if options.managed else "Focus Code. Ctrl+C here to stop."
+    print(f"MacTahoe Hover 1.2 ({mode}). {status}", flush=True)
     return app.exec()
 
 

@@ -6,20 +6,17 @@ that follow GNOME's layout. The app or toolkit still chooses the artwork.
 
 ## VS Code
 
-Stage 10 installs a local product icon theme and keeps the integrated title
-bar, menu, Command Centre and existing colours. The extension contains only
-a manifest, an icon mapping and a colour font. It changes the minimize, maximize,
-restore and close glyphs. VS Code still handles the clicks, button spacing,
-hover backgrounds and inactive state. Other icons fall back to VS Code's defaults.
-Only one product icon theme can be active. File icons and editor colour themes
-are separate.
+Stage 10 installs the local MacTahoe Window Controls extension and keeps
+the integrated title bar, menu, Command Centre and existing colours. Its
+product icon theme provides the static circles. Starting with version 1.2,
+the local extension host manages the XFWM hover helper on Windows and
+GNOME X11. Editor colours and file icon themes are independent.
 
 To try this on an existing install without restoring the full dconf snapshot or
-replacing your settings, run these commands from the repository root.
+replacing your settings, run this command from the repository root.
 
 ```bash
-gsettings set org.gnome.desktop.wm.preferences button-layout ':minimize,maximize,close'
-code --install-extension "$PWD/configs/vscode/mactahoe-window-controls.vsix"
+code --install-extension ./configs/vscode/mactahoe-window-controls.vsix --force
 ```
 
 In **Preferences → Open User Settings (JSON)** remove the old
@@ -38,61 +35,49 @@ both maximized and restored.
 To undo, remove these three keys or restore their previous values and run
 `code --uninstall-extension ib-hussain.mactahoe-window-controls`. Restart Code.
 
-### Optional MacTahoe Hover 1.1 for Windows and GNOME X11
+### Managed hover on Windows and Arch X11
 
-Keep the existing VSIX and the three settings above. If you see the three
-circles you can skip installation. Stop any previous hover helper with
-Ctrl+C first. Stage 10 does not install or start this optional program.
+Stop the old 1.1 batch file and install the new VSIX once. Restart Code.
+With the theme and settings above, the extension starts the helper locally
+after startup. It pauses on focus loss, releases the process after 30
+seconds in the background and starts again on refocus. Closing the window,
+disabling the extension or choosing another product icon theme stops it.
+Nothing is registered to run at OS login.
 
-**Windows with the blue integrated title bar at 100%** — Double-click
-`Start-Windows.cmd` in this folder. It runs the second command below.
-Install PySide6 only if needed.
+The extension needs Python 3.10 or later. Windows users who already ran
+the 1.1 helper have the dependencies. For a new Windows installation use
+`python -m pip install PySide6-Essentials`. For Arch X11 install the helper
+dependencies with `sudo pacman -S --needed pyside6 python-xlib`. Without
+these the static icon theme still works.
 
-```powershell
-python -m pip install PySide6-Essentials
-python configs/vscode/window-controls/hover.py --fixed --debug
-```
+See **Output → MacTahoe Window Controls** to check startup. If VS Code
+finds a different Python than your terminal, run
+`python -c "import sys; print(sys.executable)"` in the working terminal.
+Set **MacTahoe → Python Path** to that full path in User Settings. Use
+**MacTahoe: Restart Hover** to retry after installing dependencies.
 
-This mode skips screen capture and places the artwork relative to the
-upper-right corner of the active Code window. It assumes the #007acc blue
-bar and three 46 × 35 pixel cells. Use `--fixed 1.25` for a 125% layout.
-Choose automatic detection instead if the theme, layout or scale differs.
+- `mactahoe.hoverMode` defaults to `fixed` for the #007acc title bar and
+  three 46 × 35 button cells. This mode never reads the screen.
+- `mactahoe.scale` defaults to 1. Use 1.25 for a 125% layout.
+- Set `mactahoe.hoverMode` to `automatic` for other layouts. This checks
+  at most 540 × 90 visible pixels near the controls in memory. Overlapping
+  windows, scaling and unusual colours may prevent matching. No images
+  are saved or sent.
+- Set it to `off` for static circles only. If testing the standalone
+  `Start-Windows.cmd` launcher manually, use this setting first.
 
-**Automatic detection** — On Windows run the same command without
-`--fixed`. On Arch, run from a GNOME X11 session.
-
-```bash
-sudo pacman -S --needed pyside6 python-xlib
-/usr/bin/python configs/vscode/window-controls/hover.py --debug
-```
-
-Automatic mode checks up to 540 × 90 pixels in memory near the active
-Code window's upper-right corner while the pointer is there. It looks for
-three aligned discs with approximate MacTahoe colours. It saves and sends
-no pixels. If it cannot identify the controls it leaves the window alone.
-On blue bars it covers the rectangular hover highlight. On other colours
-it draws only the circle.
-
-**Check the result** — Keep the terminal running. Hover yellow for minus,
-green for maximize and red for close. The green artwork changes when the
-window is maximized. Holding the mouse button displays the pressed artwork.
-In debug mode the terminal prints the matched action and position. Stop
-with Ctrl+C to return to the static circles.
-
-Code still receives the clicks. The helper uses the XFWM prelight and
-pressed images without modifying the editor installation, GTK or your
-profile. It does not change inactive buttons. Fixed positioning can drift
-if Code changes its layout. A covered window or unusual display colours
-can prevent automatic matching.
+Code receives all clicks. Check the minus, maximize, restore and close
+images by hovering, then hold a button briefly to see its pressed state.
+The helper does not modify Code's installation, GTK or the OS theme.
 
 The [VS Code icon API](https://code.visualstudio.com/api/extension-guides/product-icon-theme)
 defines glyphs without separate pointer states. [Electron's Linux controls](https://github.com/electron/electron/pull/52461)
 use symbolic icons and their own rendering. GTK rules cannot select the
 buttons drawn inside Code's custom bar.
 
-To run the offscreen helper tests with PySide6, use
-`python tests/vscode-hover.py`. Check native clicks, focus and scaling on a
-desktop before enabling any automatic startup.
+Run `python tests/window-controls.py` to verify the package, then
+`python tests/vscode-hover.py` for the offscreen Qt checks and
+`node tests/vscode-lifecycle.cjs` for simulated extension host checks.
 
 ### Linux window settings
 
@@ -130,12 +115,12 @@ platform checks in this version.
 
 ### Rebuilding the VSIX
 
-Only maintainers need fontTools and the VS Code packaging CLI.
+The packaging step copies eight XFWM PNGs from the repository. Only run
+`build-font.py` with fontTools if changing the static glyphs.
 Run in `configs/vscode/window-controls`, bumping the extension version for
 a new release. The installer uses the bundled VSIX offline.
 
 ```bash
-python3 build-font.py
 npx --yes @vscode/vsce@4.1.1 package --no-dependencies --skip-license --out ../mactahoe-window-controls.vsix
 ```
 
