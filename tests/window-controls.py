@@ -21,7 +21,7 @@ class WindowControls(unittest.TestCase):
                          ["button-layout=':minimize,maximize,close'"])
 
     def test_packaged_icons(self):
-        with ZipFile(CODE / "mactahoe-window-controls.vsix") as package:
+        with ZipFile(CODE / "window-controls/mactahoe-window-controls.vsix") as package:
             for name in ("controls.json", "package.json", "controls.ttf", "hover.py", "extension.js"):
                 self.assertEqual(package.read("extension/" + name),
                                  (CODE / "window-controls" / name).read_bytes())

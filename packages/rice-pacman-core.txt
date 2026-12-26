@@ -28,11 +28,13 @@ openssl
 pkgconf
 procps-ng
 pyenv
+pyside6
 python
 python-gobject
 python-pillow
 python-pip
 python-pypng
+python-xlib
 readline
 sqlite
 sudo

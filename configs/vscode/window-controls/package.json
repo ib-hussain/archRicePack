@@ -3,11 +3,12 @@
   "displayName": "MacTahoe Window Controls",
   "description": "MacTahoe window controls with automatic hover and pressed images for desktop VS Code on Windows and Linux X11.",
   "publisher": "ib-hussain",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ib-hussain/archRicePack.git"
+    "url": "https://github.com/ib-hussain/archRicePack.git",
+    "directory": "configs/vscode/window-controls"
   },
   "engines": {
     "vscode": "^1.98.0"
@@ -20,7 +21,8 @@
     "controls.ttf",
     "extension.js",
     "hover.py",
-    "xfwm4/*.png"
+    "xfwm4/*.png",
+    "LICENSE"
   ],
   "contributes": {
     "productIconThemes": [
@@ -76,6 +78,10 @@
     "onStartupFinished"
   ],
   "scripts": {
-    "vscode:prepublish": "node prepare-assets.js"
+    "test": "node --check extension.js && node tests/vscode-lifecycle.cjs",
+    "build": "npm test && vsce package --no-dependencies --out mactahoe-window-controls.vsix"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1"
   }
 }

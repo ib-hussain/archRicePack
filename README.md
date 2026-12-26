@@ -247,7 +247,7 @@ delegates.
 | 07 | `07-load-dconf-settings.sh` | Load the complete dconf snapshot and [right-side window controls](docs/window-controls.md) |
 | 08 | `08-setup-extensions.sh` | Reconcile extension code and enabled/disabled inventories |
 | 09 | `09-setup-bootloader-gdm-wallpaper.sh` | Install Ploader/GRUB, account, and wallpaper assets |
-| 10 | `10-setup-vscode.sh` | Restore VS Code, [MacTahoe window controls](configs/vscode/window-controls/window-controls.md) and Nautilus integration |
+| 10 | `10-setup-vscode.sh` | Restore VS Code, [MacTahoe window controls](configs/vscode/window-controls/README.md) and Nautilus integration |
 | 11 | `11-setup-local-ai-ollama-openwebui.sh` | Optional Ollama/Open WebUI installation |
 | 12 | `12-system-stability.sh` | Verify snapshot policy and desktop prerequisites |
 | 13 | `13-install-power-profiles.sh` | Install the five-mode power menu |

@@ -4,7 +4,7 @@ const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const dir = path.resolve(process.argv[2] || path.join(__dirname, '../configs/vscode/window-controls'));
+const dir = path.resolve(process.argv[2] || path.join(__dirname, ".."));
 const theme = 'mactahoe-window-controls';
 
 function exercise(platform) {

@@ -1,5 +1,6 @@
 """Optional, click-through MacTahoe hover preview for unmodified desktop Code."""
 import argparse
+import json
 import os
 from pathlib import Path
 import signal
@@ -14,9 +15,9 @@ from PySide6.QtCore import QRect, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QImage, QPainter, QPainterPath, QPixmap
 from PySide6.QtWidgets import QApplication, QLabel
 
-ASSETS = Path(__file__).resolve().with_name("xfwm4")  # standalone preview
-if not ASSETS.is_dir():
-    ASSETS = Path(__file__).resolve().parents[3] / "home-dir/.local/share/themes/MacTahoe-Dark-blue-hdpi/xfwm4"
+HERE = Path(__file__).resolve().parent
+ASSETS = HERE / "xfwm4"
+VERSION = json.loads((HERE / "package.json").read_text(encoding="utf-8"))["version"]
 COLOURS = ("#f1ae1b", "#59c837", "#e9524a")
 ACTIONS = ("hide", "maximize", "close")
 
@@ -377,7 +378,7 @@ def main():
     signal.signal(signal.SIGINT, lambda *_: app.quit())
     mode = f"fixed blue, scale {options.fixed:g}" if options.fixed else "automatic"
     status = "Managed by VS Code." if options.managed else "Focus Code. Ctrl+C here to stop."
-    print(f"MacTahoe Hover 1.2 ({mode}). {status}", flush=True)
+    print(f"MacTahoe Hover {VERSION} ({mode}). {status}", flush=True)
     return app.exec()
 
 

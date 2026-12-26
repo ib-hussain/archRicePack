@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
-helper = runpy.run_path(str(Path(__file__).resolve().parents[1] / "configs/vscode/window-controls/hover.py"))
+helper = runpy.run_path(str(Path(__file__).resolve().parents[1] / "hover.py"))
 
 from PySide6.QtCore import QPoint, QRect, Qt
 from PySide6.QtGui import QColor, QCursor, QPainter, QPixmap
