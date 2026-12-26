@@ -1,7 +1,4 @@
 {
-  "window.titleBarStyle": "custom",
-  "window.controlsStyle": "custom",
-  "workbench.productIconTheme": "mactahoe-window-controls",
   "security.workspace.trust.untrustedFiles": "open",
   "editor.unicodeHighlight.invisibleCharacters": false,
   "redhat.telemetry.enabled": true,
@@ -38,7 +35,7 @@
   "github.copilot.nextEditSuggestions.enabled": true,
   "workbench.localHistory.maxFileEntries": 100,
   "workbench.localHistory.maxFileSize": 512,
-  "workbench.trustedDomains.promptInTrustedWorkspace": true,
+  
   "geminicodeassist.inlineSuggestions.enableAuto": true,
   "[jsonc]": {
     "editor.defaultFormatter": "vscode.json-language-features"
@@ -189,5 +186,65 @@
     ]
   },
   "chat.viewSessions.orientation": "stacked",
-  "workbench.startupEditor": "none"
+  "workbench.startupEditor": "none",
+  "chat.editing.confirmEditRequestRemoval": false,
+  "explorer.copyRelativePathSeparator": "/",
+  "continue.showInlineTip": false,
+  "[latex]": {
+    "editor.wordWrap": "on"
+  },
+  "latex-workshop.latex.tools": [
+    {
+      "name": "latexmk",
+      "command": "latexmk",
+      "args": [
+        "-synctex=1",
+        "-interaction=nonstopmode",
+        "-file-line-error",
+        "-pdf",
+        "%DOC%"
+      ]
+    }
+  ],
+  "latex-workshop.latex.recipes": [
+    {
+      "name": "latexmk (pdflatex)",
+      "tools": [
+        "latexmk"
+      ]
+    }
+  ],
+  "latex-workshop.latex.recipe.default": "latexmk (pdflatex)",
+  "files.associations": {
+    "*.xml": "xml"
+  },
+
+  "window.titleBarStyle": "custom",
+  "window.controlsStyle": "custom",
+  "workbench.productIconTheme": "mactahoe-window-controls",
+  "window.commandCenter":true,
+  // "window.title":"${dirty}
+  //                 ${activeEditorShort}
+  //                 ${separator}
+  //                 ${rootName}           ${separator}
+  //                 ${folderLocation}     ${separator}
+  //                 ${profileName}        ${separator}
+  //                 ${appName}",
+  // "window.titleSeparator": " - ",
+  // "window.menuStyle":"custom",//inherit, custom, native
+  "window.menuBarVisibility":"visible",
+  "window.customMenuBarAltFocus":false,
+  "window.enableMenuBarMnemonics": false,
+  "window.dialogStyle": "native",//native, custom
+  "window.density.editorTabHeight":"compact",//default, compact
+  "window.density.layout": "default",
+  // Adjust the default zoom level for all windows. 
+  // Each increment above 0 (e.g. 1) or below (e.g. -1) represents zooming 20% larger or smaller. You can also enter decimals to adjust the zoom level with a finer granularity. 
+  "window.zoomLevel":0,
+  "window.newWindowDimensions":"default",//default, inherit, offset, maximized, fullscreen
+  // "window.newWindowProfile":"SomeName",//profile name or null
+  "window.openWithoutArgumentsInNewWindow":"off",//on, off
+  // "window.restoreWindows":"one",//preserve, all, folders, one, none
+  "window.restoreFullscreen":true,
+  "window.closeWhenEmpty":false
 }

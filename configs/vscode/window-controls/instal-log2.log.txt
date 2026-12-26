@@ -1,0 +1,40 @@
+Transcript started, output file is C:\Users\ibrahim\Documents\PowerShell_Transcripts\PowerShell_Log_20261226_095041.txt
+PS D:\Downloads\Repositories\archRicePack> 
+ *  History restored 
+
+Transcript started, output file is C:\Users\ibrahim\Documents\PowerShell_Transcripts\PowerShell_Log_20261226_110623.txt
+PS D:\Downloads\Repositories\archRicePack> code --install-extension .\configs\vscode\mactahoe-window-controls.vsix                              
+Installing extensions...
+Extension 'mactahoe-window-controls.vsix' was successfully installed.
+(node:14980) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `Code --trace-deprecation ...` to show where the warning was created)
+PS D:\Downloads\Repositories\archRicePack> 
+
+Transcript started, output file is C:\Users\ibrahim\Documents\PowerShell_Transcripts\PowerShell_Log_20261226_124601.txt
+PS D:\Downloads\Repositories\archRicePack> npx --version
+11.6.2
+PS D:\Downloads\Repositories\archRicePack> cd configs/vscode/window-controls
+PS D:\Downloads\Repositories\archRicePack\configs\vscode\window-controls> python3 build-font.py
+Python was not found; run without arguments to install from the Microsoft Store, or disable this shortcut from Settings > Apps > Advanced app settings > App execution aliases.
+PS D:\Downloads\Repositories\archRicePack\configs\vscode\window-controls> python build-font.py 
+PS D:\Downloads\Repositories\archRicePack\configs\vscode\window-controls> npx --yes @vscode/vsce@4.1.1 package --no-dependencies --skip-license --out ../mactahoe-window-controls2.vsix
+npm warn deprecated @secretlint/secretlint-rule-preset-recommend@10.2.2: Built into secretlint v14 and later. Remove this package; the rule id still works. https://github.com/secretlint/secretlint/blob/HEAD/docs/rules/preset-recommend.md
+ INFO  Files included in the VSIX:
+mactahoe-window-controls.vsix
+├─ [Content_Types].xml 
+├─ extension.vsixmanifest 
+└─ extension/
+   ├─ controls.json [0.37 KB]
+   ├─ controls.ttf [1.06 KB]
+   └─ package.json [0.64 KB]
+
+ DONE  Packaged: ../mactahoe-window-controls2.vsix (5 files, 2.56 KB)
+PS D:\Downloads\Repositories\archRicePack\configs\vscode\window-controls> 
+PS D:\Downloads\Repositories\archRicePack\configs\vscode\window-controls> code --install-extension ..\mactahoe-window-controls2.vsix                   
+Installing extensions...       
+Extension 'mactahoe-window-controls2.vsix' was successfully installed.
+(node:16740) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+(Use `Code --trace-deprecation ...` to show where the warning was created)
+PS D:\Downloads\Repositories\archRicePack\configs\vscode\window-controls> 
+
+// changed the settings.json file and it works on windows 10 as well. good to know but still problems exist if this is the version that will be going to linux.

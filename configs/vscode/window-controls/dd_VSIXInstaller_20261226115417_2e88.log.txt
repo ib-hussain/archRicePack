@@ -1,0 +1,41 @@
+26/12/2026 11:54:17 - Microsoft VSIX Installer
+26/12/2026 11:54:17 - -------------------------------------------
+26/12/2026 11:54:17 - vsixinstaller.exe version:
+26/12/2026 11:54:17 - 18.0.267-preview2+ed280507cb
+26/12/2026 11:54:17 - -------------------------------------------
+26/12/2026 11:54:17 - Command line parameters:
+26/12/2026 11:54:17 - C:\Program Files (x86)\Microsoft Visual Studio\Installer\resources\app\ServiceHub\Services\Microsoft.VisualStudio.Setup.Service\VSIXInstaller.exe,D:\Downloads\Repositories\archRicePack\configs\vscode\mactahoe-window-controls.vsix
+26/12/2026 11:54:17 - -------------------------------------------
+26/12/2026 11:54:17 - Microsoft VSIX Installer
+26/12/2026 11:54:17 - -------------------------------------------
+26/12/2026 11:54:18 - Initializing Install...
+26/12/2026 11:54:18 - Searching for applicable products...
+26/12/2026 11:54:19 - Found installed product - Visual Studio Community 2022
+26/12/2026 11:54:19 - Found installed product - Global Location
+26/12/2026 11:54:19 - Extension Details...
+26/12/2026 11:54:19 - 	Identifier         : mactahoe-window-controls
+26/12/2026 11:54:19 - 	Name               : MacTahoe Window Controls
+26/12/2026 11:54:19 - 	Author             : ib-hussain
+26/12/2026 11:54:19 - 	Version            : 1.0.0
+26/12/2026 11:54:19 - 	Description        : Yellow, green and red controls for the integrated VS Code title bar.
+26/12/2026 11:54:19 - 	Locale             : en-US
+26/12/2026 11:54:19 - 	MoreInfoURL        : 
+26/12/2026 11:54:19 - 	InstalledByMSI     : False
+26/12/2026 11:54:19 - 	SupportedFrameworkVersionRange : [0.0,2147483647.2147483647]
+26/12/2026 11:54:19 - 	SignatureState     : Unsigned
+26/12/2026 11:54:19 - 	Supported Products : 
+26/12/2026 11:54:19 - 		Microsoft.VisualStudio.Code
+26/12/2026 11:54:19 - 			Version : 
+26/12/2026 11:54:19 - 			ProductArchitecture : x86
+26/12/2026 11:54:19 - 	References         : 
+26/12/2026 11:54:19 - Signature Details...
+26/12/2026 11:54:19 - 	Extension is not signed.
+26/12/2026 11:54:19 - VSIXInstaller.NoApplicableSKUsException: One or more extensions are for Visual Studio Code. Try installing them in Visual Studio Code.
+   at VSIXInstaller.ExtensionService.GetInstallableDataImpl(String vsixPath, String extensionPackParentName, Boolean isRepairSupported, IStateData stateData, IEnumerable`1& skuData)
+   at VSIXInstaller.ExtensionService.GetInstallableData(String vsixPath, String extensionPackParentName, Boolean isRepairSupported, IStateData stateData, IEnumerable`1& skuData)
+   at VSIXInstaller.ExtensionPackService.IsExtensionPack(IStateData stateData, Boolean isRepairSupported)
+   at VSIXInstaller.ExtensionPackService.ExpandExtensionPackToInstall(IStateData stateData, Boolean isRepairSupported)
+   at VSIXInstaller.App.Initialize(Boolean isRepairSupported)
+   at VSIXInstaller.App.Initialize()
+   at System.Threading.Tasks.Task`1.InnerInvoke()
+   at System.Threading.Tasks.Task.Execute()
