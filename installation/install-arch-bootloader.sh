@@ -9,11 +9,12 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 
 readonly BOOTLOADER_REPO="${RICE_BOOTLOADER_REPO:-https://github.com/ib-hussain/arch-bootloader.git}"
-readonly BOOTLOADER_COMMIT="16d295b951649c40119c8c284562edb04f92aaf7"
+readonly BOOTLOADER_COMMIT="0b739a1c020117b13ea8434a18244dc6b759d03f"
 readonly PACKAGE_NAME="arch-rice-bootloader"
 readonly CONFIG_SOURCE="$REPO_ROOT/configs/bootloader/ploader.conf"
 readonly TARGET_USER="${RICE_TARGET_USER:-${SUDO_USER:-ibrahim}}"
 
+SIGN_DIR=""
 BUILD_ROOT=""
 ESP=""
 
@@ -22,6 +23,7 @@ warn() { printf 'install-arch-bootloader: warning: %s\n' "$*" >&2; }
 fail() { printf 'install-arch-bootloader: %s\n' "$*" >&2; exit 1; }
 
 cleanup() {
+    if [[ -n "$SIGN_DIR" ]]; then rm -rf -- "$SIGN_DIR"; fi
     [[ -n "$BUILD_ROOT" ]] || return 0
     case "$BUILD_ROOT" in
         /var/tmp/arch-rice-bootloader.*) rm -rf -- "$BUILD_ROOT" ;;
@@ -304,7 +306,10 @@ place_bootloader_first() {
 }
 
 main() {
-    local installed_commit=""
+    local installed_commit="" image="/usr/share/$PACKAGE_NAME/ploader_x64.efi"
+    local cert="/usr/share/$PACKAGE_NAME/ib-hussain.pem"
+    local -a options=(--yes)
+    [[ $# == 0 || ( $# == 1 && $1 == --sign-local ) ]] || fail "usage: $0 [--sign-local]"
 
     [[ "$EUID" -eq 0 ]] || fail "run this script as root"
     [[ "$(uname -m)" == "x86_64" ]] || fail "only x86-64 UEFI systems are supported"
@@ -318,15 +323,24 @@ main() {
     readonly TARGET_HOME
 
     secure_boot_enabled &&
-        fail "Secure Boot is enabled; this unsigned EFI build cannot be installed safely"
+        fail "Secure Boot is enabled; the GRUB and kernel trust chain is not configured"
     ESP="$(find_esp_mount)" ||
         fail "could not find a mounted FAT ESP at /boot, /boot/efi, or /efi; set RICE_ESP_MOUNT"
     log "Using EFI System Partition mounted at $ESP."
 
     command -v mkinitcpio >/dev/null && command -v lsinitcpio >/dev/null ||
         fail "Arch Rice UEFI splash requires the standard mkinitcpio initramfs setup."
-    pacman -S --needed --noconfirm dosfstools efibootmgr grub plymouth ttf-dejavu
+    pacman -S --needed --noconfirm dosfstools efibootmgr grub plymouth ttf-dejavu openssl sbsigntools
     ensure_package
+    echo "00ce6906847403c068f9a76244284700154a500763b6a38a58bf5f8457e8b576  $image" | sha256sum -c -
+    sbverify --cert "$cert" "$image"
+    if [[ ${1:-} == --sign-local || -e /etc/arch-rice-bootloader/signing ]]; then
+        SIGN_DIR=$(mktemp -d /run/arch-rice-sign.XXXXXXXX)
+        image="$SIGN_DIR/ploader_x64.efi"
+        cert=/etc/arch-rice-bootloader/signing/db.pem
+        bash "$SCRIPT_DIR/sign-ploader.sh" "$image"
+        options+=(--signed-x64 "$image")
+    fi
     ensure_grub_fallback
     log "Installing the Arch splash and rebuilding Linux initramfs images."
     bash "$SCRIPT_DIR/splash/install.sh"
@@ -341,10 +355,11 @@ main() {
     fi
 
     log "Installing the graphical UEFI boot manager."
-    ploader-install --yes
-    cmp -s "/usr/share/$PACKAGE_NAME/ploader_x64.efi" "$ESP/EFI/ploader/ploader_x64.efi" ||
-        fail "Ploader EFI executable on the ESP does not match the installed package"
-    log "Verified that the installed EFI executable matches the pinned package."
+    ploader-install "${options[@]}"
+    cmp -s "$image" "$ESP/EFI/ploader/ploader_x64.efi" ||
+        fail "Ploader EFI executable on the ESP does not match the verified image"
+    sbverify --cert "$cert" "$ESP/EFI/ploader/ploader_x64.efi"
+    log "Verified Ploader on the ESP against $cert. Secure Boot trust is separate."
     install -Dm644 "$CONFIG_SOURCE" "$ESP/EFI/ploader/ploader.conf"
 
     cmp -s "/usr/share/$PACKAGE_NAME/theme/bg/background.jpg" "$ESP/EFI/ploader/theme/bg/background.jpg" ||
