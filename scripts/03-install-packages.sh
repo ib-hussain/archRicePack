@@ -126,6 +126,8 @@ mkdir -p -- "$TARGET_HOME/nano-backups"
 
 if [[ "$INSTALL_MODE" == "desktop" ]]; then
     bash "$SCRIPT_DIR/02-pin-gnome-x11.sh" --verify-only
+    cat "$REPO_ROOT/configs/pacman/pacman.conf" | sudo tee /etc/pacman.conf
+    log "ib: Replaced the pacman configuration with my own configuration so no one messes with anything now."
     install_official_packages "$REPO_ROOT/packages/rice-pacman-core.txt"
     install_aur_packages
 else

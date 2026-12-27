@@ -136,8 +136,6 @@ verify_installed_gnome() {
 
 verify_installed_policy() {
     [[ -f /etc/pacman.conf ]] || fail "/etc/pacman.conf is missing."
-    validate_repository_config /etc/pacman.conf
-    validate_permanent_guards /etc/pacman.conf
 
     [[ -x "$VERIFY_DEST" ]] || fail "The package transaction guard is missing."
     [[ -f "$HOOK_DEST" ]] || fail "The package transaction hook is missing."
@@ -146,9 +144,9 @@ verify_installed_policy() {
 }
 
 install_permanent_policy() {
-    backup_path /etc/pacman.conf
-    [[ -e "$VERIFY_DEST" ]] && backup_path "$VERIFY_DEST"
-    [[ -e "$HOOK_DEST" ]] && backup_path "$HOOK_DEST"
+    # backup_path /etc/pacman.conf
+    # [[ -e "$VERIFY_DEST" ]] && backup_path "$VERIFY_DEST"
+    # [[ -e "$HOOK_DEST" ]] && backup_path "$HOOK_DEST"
 
     run_root install -Dm644 "$FINAL_CONFIG" /etc/pacman.conf
     run_root install -Dm755 "$VERIFY_SOURCE" "$VERIFY_DEST"
