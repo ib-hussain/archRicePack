@@ -131,6 +131,26 @@ refresh)
     if [[ $enabled == 1 || -e $state/active ]]; then check_trust; fi
     build
     ;;
+vbox-db)
+    [[ $enabled == 0 && $(read_var SetupMode) == 1 ]] ||
+        die 'This action requires Secure Boot off and Setup Mode with no Platform Key.'
+    [[ $(systemd-detect-virt --vm) == oracle || $(cat /sys/class/dmi/id/product_name 2>/dev/null) == VirtualBox ]] ||
+        die 'This action is only for a VirtualBox guest.'
+    [[ -s $state/secure.conf && -s $keys/db.pem ]] || die 'Run prepare successfully first.'
+    check_chain
+    openssl x509 -in "$keys/db.pem" -outform DER | cmp - "$keys/db.cer"
+    if python "$here/db-check.py" "$keys/db.cer" 2>"$tmp/db-check.log"; then
+        :
+    else
+        [[ $? == 3 ]] ||
+            { cat "$tmp/db-check.log" >&2; exit 1; }
+        command -v efi-updatevar >/dev/null || die 'Install efitools in Arch and retry.'
+        cert-to-efi-sig-list -g "$(cat /proc/sys/kernel/random/uuid)" "$keys/db.pem" "$tmp/owner.esl"
+        efi-updatevar -a -e -f "$tmp/owner.esl" db
+        python "$here/db-check.py" "$keys/db.cer"
+    fi
+    echo 'VirtualBox db ready. Power off fully and enroll the Oracle PK from the host. Leave Secure Boot off until activation.'
+    ;;
 activate)
     [[ $enabled == 0 ]] || die 'Activate from a standard boot with Secure Boot off.'
     check_trust
@@ -155,5 +175,5 @@ restore)
     rm -f "$state/active" "$hook"
     echo 'Standard GRUB picker restored. Owner keys retained.'
     ;;
-*) die 'Expected prepare, refresh, activate, verify or restore.' ;;
+*) die 'Expected prepare, vbox-db, refresh, activate, verify or restore.' ;;
 esac

@@ -35,6 +35,39 @@ sudo sha256sum /etc/arch-rice-bootloader/signing/db.cer /boot/EFI/ArchRice/owner
 
 ## 2. Enroll the public certificate in firmware
 
+### VirtualBox reports “platform key (PK) is not enrolled”
+
+Leave UEFI on and Secure Boot off. Back up the powered-off VM including
+its .nvram file. Do not reset the keys or initialize a new variable store.
+If preparation already succeeded, continue here. The picker certificate
+belongs in db. VirtualBox uses its own separate Platform Key.
+
+In the Arch guest, while still in Setup Mode, run
+
+```bash
+cd ~/archRicePack && git pull --ff-only origin main && sudo pacman -S --needed efitools && sudo bash installation/secure/secure-boot.sh vbox-db
+```
+
+This checks the prepared chain and appends the local public certificate
+only if missing. Wait for **VirtualBox db ready**. If it fails, stop here.
+Fully power off the guest, close the settings window and run the following
+in Windows PowerShell. Substitute the exact VM name if different.
+
+```powershell
+& "$env:ProgramFiles\Oracle\VirtualBox\VBoxManage.exe" modifynvram "Archlinux" enrollorclpk
+& "$env:ProgramFiles\Oracle\VirtualBox\VBoxManage.exe" modifynvram "Archlinux" secureboot --disable
+```
+
+Check that both commands succeed. The second command keeps enforcement
+off for the test boot. Boot Arch and continue directly to step 3. The
+activation check verifies both User Mode and the owner certificate.
+If the host reports an unknown command, check its version and the
+[Oracle command reference](https://docs.oracle.com/en/virtualization/virtualbox/7.2/user/vboxmanage.html).
+This procedure adds no Microsoft keys. Additional operating systems may
+require their own existing trust entries.
+
+### Firmware with a key management menu
+
 Both hashes must match. In the VM's UEFI setup, open Secure Boot key
 management. If supported, select the allowed signature database **db**,
 choose append or enroll from file, and select `EFI/ArchRice/owner.cer` on

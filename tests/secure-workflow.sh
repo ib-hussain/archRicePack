@@ -51,3 +51,24 @@ bash secure-boot.sh restore
 cmp state/standard.conf esp/ploader/ploader.conf
 [[ ! -e state/active && ! -e test.hook ]]
 echo 'PASS: missing trust, activation, enforcement state and restoration'
+
+# Exercise the VirtualBox Setup Mode flow without touching firmware.
+mkdir bin
+export PATH="$PWD/bin:$PATH"
+printf '#!/bin/bash\necho oracle\n' > bin/systemd-detect-virt
+cat >bin/efi-updatevar <<'MOCK'
+#!/bin/bash
+set -eu
+[[ $1 == -a && $2 == -e && $3 == -f && $5 == db && $# == 5 ]]
+cat "$4" >>vars/db-d719b2cb-3d3a-4596-a3bc-dad00e67656f
+MOCK
+chmod +x bin/*
+if bash secure-boot.sh vbox-db; then exit 1; fi
+printf '\006\0\0\0\001' >"vars/SetupMode-$guid"
+db=vars/db-d719b2cb-3d3a-4596-a3bc-dad00e67656f
+printf '\006\0\0\0' >"$db"
+bash secure-boot.sh vbox-db
+cp "$db" first-db
+bash secure-boot.sh vbox-db
+cmp first-db "$db"
+echo 'PASS: VirtualBox Setup Mode guard, owner append, repeat without duplication'

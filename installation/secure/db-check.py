@@ -26,5 +26,6 @@ def enrolled(data, cert):
 if __name__ == "__main__":
     db = Path("/sys/firmware/efi/efivars/db-d719b2cb-3d3a-4596-a3bc-dad00e67656f")
     if not db.exists() or not enrolled(db.read_bytes(), Path(sys.argv[1]).read_bytes()):
-        sys.exit("Owner certificate absent from firmware db. See installation/secure-boot.md.")
+        print("Owner certificate absent from firmware db. See installation/secure-boot.md.", file=sys.stderr)
+        sys.exit(3)
     print("Owner certificate found in firmware db.")
