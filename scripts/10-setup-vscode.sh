@@ -82,21 +82,20 @@ require_arch
 require_command pgrep
 
 if ! command -v code >/dev/null 2>&1; then
-    warn "Visual Studio Code is unavailable; its optional AUR package may have failed. Skipping VS Code configuration."
+    warn "Visual Studio Code is unavailable; its optional binary package may have failed. Skipping VS Code configuration."
     exit 0
 fi
 
 CODE_COMMAND="$(command -v code)"
 CODE_REAL_PATH="$(readlink -f -- "$CODE_COMMAND")"
 CODE_PACKAGE_OWNER="$(pacman -Qqo "$CODE_REAL_PATH" 2>/dev/null || true)"
-if ! pacman -Q visual-studio-code-bin >/dev/null 2>&1; then
-    warn "The active code command is not the expected visual-studio-code-bin package. Skipping profile changes."
-    exit 0
-fi
-if [[ "$CODE_PACKAGE_OWNER" != "visual-studio-code-bin" ]]; then
-    warn "The active code command is not owned by visual-studio-code-bin: $CODE_REAL_PATH. Skipping profile changes."
-    exit 0
-fi
+case "$CODE_PACKAGE_OWNER" in
+    archrice-vscode-bin|visual-studio-code-bin) ;;
+    *)
+        warn "Unrecognized code owner for $CODE_REAL_PATH. Skipping profile changes."
+        exit 0
+        ;;
+esac
 
 code_process_ids() {
     pgrep -u "$(id -u)" -x code 2>/dev/null || true

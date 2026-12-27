@@ -222,7 +222,7 @@ The full desktop path performs these operations in order:
 1. Copy every file and directory from `home-dir/` into the target home, with
    source files overwriting matching targets and user read/write ownership.
 2. Verify the coherent archive snapshot and GNOME 48.
-3. Install the official and AUR package inventories.
+3. Install official packages, Microsoft VS Code and optional AUR applications.
 4. Configure GDM and verify the native GNOME Xorg session.
 5. Reconcile themes, terminal files, and permanent configuration paths.
 6. Load `configs/dconf/dconf-complete.ini`.
@@ -307,10 +307,18 @@ Invalid or missing required signatures can still stop installation.
 | `packages/rice-aur-core.txt` | AUR-only desktop packages |
 | `packages/wsl-pacman.txt` | CLI-only packages suitable for Arch WSL |
 
-`yay` is bootstrapped and executed as the normal target user. It is never built
-as root. Current AUR recipes can eventually stop building against the frozen
-archive; AUR failures are reported without corrupting the official package
-transaction.
+Desktop setup repackages Microsoft's pinned x86-64 VS Code binary with
+`packages/archrice-vscode-bin/PKGBUILD`. It verifies the SHA-256 and runs
+`code --version` before installation. Existing Code installations are preserved.
+To update the pin, refresh the version, URL and SHA-256 from Microsoft's
+[stable metadata](https://update.code.visualstudio.com/api/update/linux-deb-x64/stable/0000000000000000000000000000000000000000)
+and run `makepkg -si` as a normal user in that directory.
+
+Chrome, preload and yay-bin use individual non-root makepkg runs. Only pacman
+resolves dependencies from the configured repositories. Missing dependencies
+skip the optional package with a warning. The installer never invokes yay to
+resolve other packages. The official base-devel toolchain remains installed.
+Run `bash tests/desktop-recipes.sh` to check this behavior.
 
 ## Repository layout
 

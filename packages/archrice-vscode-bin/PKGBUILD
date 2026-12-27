@@ -1,0 +1,39 @@
+# Microsoft binary repack for the pre-split Arch gcc-libs snapshot.
+pkgname=archrice-vscode-bin
+pkgver=1.151.1
+pkgrel=1
+pkgdesc="Microsoft Visual Studio Code (official stable binary)"
+arch=(x86_64)
+url=https://code.visualstudio.com/
+license=(LicenseRef-Microsoft-VSCode)
+depends=(alsa-lib ca-certificates curl gcc-libs glibc gtk3 libcups libxkbfile
+         libsecret libxss libnotify lsof mesa nss shared-mime-info xdg-utils)
+conflicts=(code visual-studio-code-bin)
+options=(!strip !debug !lto !zipman)
+_commit=5333c1dd678257d8b3d71cbd683e0923ad2d3d0d
+_deb="code_${pkgver}-1797643246_amd64.deb"
+source=("https://vscode.download.prss.microsoft.com/dbazure/download/stable/$_commit/$_deb")
+noextract=("$_deb")
+sha256sums=('a640c30d7111d6d0bddf9e8aa3ebec9a9a541a43d2299453eb75ad77123f7d93')
+
+# Check the CLI outside makepkg's fakeroot environment.
+prepare() {
+    mkdir -p "$srcdir/payload"
+    ar p "$srcdir/$_deb" data.tar.xz | tar -xJf - -C "$srcdir/payload" ./usr || return 1
+    local version
+    version="$(timeout 30 "$srcdir/payload/usr/share/code/bin/code" --version)" || return 1
+    [[ "${version%%$'\n'*}" == "$pkgver" ]] || return 1
+}
+
+package() {
+    cp -a "$srcdir/payload/usr" "$pkgdir/"
+    local app="$pkgdir/usr/share/code"
+    install -d "$pkgdir/usr/bin"
+    ln -s ../share/code/bin/code "$pkgdir/usr/bin/code"
+    # Keep the desktop ID referenced by the restored MIME associations.
+    mv "$pkgdir/usr/share/applications/com.microsoft.VSCode.desktop" "$pkgdir/usr/share/applications/code.desktop"
+    sed -i 's/com.microsoft.VSCode.desktop/code.desktop/g' "$pkgdir/usr/share/appdata/com.microsoft.VSCode.appdata.xml"
+    install -Dm644 "$app/resources/app/LICENSE.rtf" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.rtf"
+    chmod 4755 "$app/chrome-sandbox"
+    chmod -R go-w "$pkgdir/usr"
+}

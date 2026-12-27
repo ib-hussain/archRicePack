@@ -3,4 +3,3 @@
 
 google-chrome
 preload
-visual-studio-code-bin

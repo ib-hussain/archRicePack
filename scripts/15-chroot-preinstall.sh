@@ -103,7 +103,7 @@ copy_file_root_to_user() {
     fi
 }
 
-log "Installing the verified official and AUR desktop package inventories."
+log "Installing official desktop packages, Microsoft VS Code and optional AUR packages."
 as_target_user bash "$REPO_ROOT/scripts/03-install-packages.sh" --mode desktop
 bash "$REPO_ROOT/scripts/04-configure-gnome-x11.sh" --configure-only
 

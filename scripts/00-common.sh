@@ -415,47 +415,37 @@ install_pacman_package() {
     }
 }
 
-ensure_yay() {
-    if as_target_user bash -lc 'command -v yay >/dev/null 2>&1'; then
-        log "yay is already installed."
+# Only build explicitly selected recipes. makepkg -s uses pacman for
+# dependencies, so an unavailable runtime cannot trigger a nested AUR build.
+install_desktop_recipe() (
+    local name="$1" work
+    case "$name" in
+        archrice-vscode-bin|google-chrome|preload|yay-bin) ;;
+        *) warn "Unapproved desktop recipe: $name"; return 1 ;;
+    esac
+    if pacman -Qq "$name" >/dev/null 2>&1; then
+        log "Already installed: $name"
+        return 0
+    fi
+    if [[ "$name" == archrice-vscode-bin ]] && command -v code >/dev/null; then
+        log "Preserving existing code installation."
+        return 0
+    fi
+    if [[ "$name" == yay-bin ]] && command -v yay >/dev/null; then
         return 0
     fi
 
-    log "Bootstrapping yay as the non-root user $TARGET_USER."
-    run_root pacman -S --needed --noconfirm git base-devel sudo || {
-        warn "Could not install yay build prerequisites."
-        return 1
-    }
-
-    local build_parent="$TARGET_HOME/.cache/rice-aur-builds"
-    local build_dir="$build_parent/yay-bin"
-    run_root install -d -o "$TARGET_USER" -g "$TARGET_GROUP" "$build_parent"
-    run_root rm -rf -- "$build_dir"
-    as_target_user git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$build_dir" || {
-        warn "Could not clone yay-bin from the AUR."
-        return 1
-    }
-    as_target_user bash -lc "cd '$build_dir' && MAKEFLAGS='-j$(nproc)' makepkg -si --needed --noconfirm" || {
-        warn "Could not build/install yay-bin."
-        return 1
-    }
-    as_target_user bash -lc 'command -v yay >/dev/null 2>&1'
-}
-
-install_aur_package() {
-    local package_name="$1"
-    [[ -n "$package_name" ]] || return 0
-    if pacman -Qq "$package_name" >/dev/null 2>&1; then
-        log "AUR package already installed: $package_name"
-        return 0
+    require_normal_user || return 1
+    mkdir -p "$TARGET_HOME/.cache/rice-aur-builds" || return 1
+    work="$(mktemp -d "$TARGET_HOME/.cache/rice-aur-builds/$name.XXXXXXXX")" || return 1
+    trap 'rm -rf -- "$work"' EXIT
+    log "Installing $name with official repository dependencies only."
+    if [[ "$name" == archrice-vscode-bin ]]; then
+        cp "$REPO_ROOT/packages/$name/PKGBUILD" "$work/" || return 1
+    else
+        git clone --depth 1 "https://aur.archlinux.org/$name.git" "$work" || return 1
     fi
-    if ! ensure_yay; then
-        warn "Skipping AUR package because yay is unavailable: $package_name"
-        [[ "${STRICT_AUR:-0}" != "1" ]]
-        return
-    fi
-    if ! as_target_user yay -S --needed --noconfirm "$package_name"; then
-        warn "yay failed for package: $package_name"
-        [[ "${STRICT_AUR:-0}" != "1" ]]
-    fi
-}
+    cd "$work" || return 1
+    PACMAN=/usr/bin/pacman makepkg -si --needed --noconfirm --nosign || return 1
+    pacman -Q "$name" >/dev/null
+)

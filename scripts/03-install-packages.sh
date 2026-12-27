@@ -100,26 +100,20 @@ install_official_packages() {
         fail "Official package verification failed: ${missing[*]}"
 }
 
-install_aur_packages() {
+install_desktop_extras() {
     local source_file="$REPO_ROOT/packages/rice-aur-core.txt"
     local -a packages=()
     local package_name=""
     local failures=0
 
     read_package_file "$source_file" packages
-    log "Installing ${#packages[@]} AUR packages as $TARGET_USER."
-    if ! ensure_yay; then
-        warn "yay bootstrap failed; skipping the optional AUR inventory without affecting official packages."
-        return 0
-    fi
-
-    for package_name in "${packages[@]}"; do
-        if ! STRICT_AUR=1 install_aur_package "$package_name"; then
-            warn "AUR package failed: $package_name"
+    for package_name in archrice-vscode-bin "${packages[@]}" yay-bin; do
+        if ! install_desktop_recipe "$package_name"; then
+            warn "Skipping optional package $package_name. No AUR dependency fallback."
             failures=$((failures + 1))
         fi
     done
-    ((failures == 0)) || warn "$failures AUR package(s) could not be installed."
+    ((failures == 0)) || warn "$failures optional desktop package(s) failed."
 }
 
 mkdir -p -- "$TARGET_HOME/nano-backups"
@@ -130,7 +124,7 @@ if [[ "$INSTALL_MODE" == "desktop" ]]; then
     cat "$REPO_ROOT/configs/pacman/pacman.conf" | sudo tee /etc/pacman.conf
     log "ib: Replaced the pacman configuration with my own configuration so no one messes with anything now."
     install_official_packages "$REPO_ROOT/packages/rice-pacman-core.txt"
-    install_aur_packages
+    install_desktop_extras
 else
     is_wsl || fail "WSL package mode was requested outside WSL."
     install_official_packages "$REPO_ROOT/packages/wsl-pacman.txt"
