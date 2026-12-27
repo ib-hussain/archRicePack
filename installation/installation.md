@@ -25,7 +25,12 @@ and EFI files in step 5 before rebooting. No manual GRUB reinstall is needed.
 
 ### Signing and Secure Boot
 
-Version `1-1` installs the signed [Ploader v1 release](https://github.com/ib-hussain/arch-bootloader/tree/v1/release/1).
+**For the full Secure Boot chain, follow [Secure Boot on Arch LTS](secure-boot.md).**
+The standard installation below signs only the picker. An active secure
+installation redirects the standard installer to the signed image refresh
+so that desktop setup cannot overwrite the verified boot path.
+
+Version `1-2` installs the signed [Ploader v1 release](https://github.com/ib-hussain/arch-bootloader/tree/v1/release/1).
 The installer checks the pinned binary hash and EFI signature before copying,
 then verifies the installed image. The one-time release key was discarded.
 The certificate identifies Ibrahim Hussain (ib-hussain) by a self-asserted
@@ -56,7 +61,7 @@ before you can rely on it under Secure Boot.
 
 ### What changes after selecting Arch
 
-![1280×720 Arch Rice splash captured in a UEFI VM](https://raw.githubusercontent.com/ib-hussain/arch-bootloader/0b739a1c020117b13ea8434a18244dc6b759d03f/docs/arch-splash.png)
+![1280×720 Arch Rice splash captured in a UEFI VM](https://raw.githubusercontent.com/ib-hussain/arch-bootloader/b04b8b2fb472212469d5cca5388daa5f89f1c8ba/docs/arch-splash.png)
 
 Both Enter and automatic selection draw the white Arch mark and the start
 of the bar on black. Hidden GRUB displays a matching still and keeps the
@@ -111,7 +116,7 @@ grep '^readonly BOOTLOADER_COMMIT=' installation/install-arch-bootloader.sh
 The pinned revision should be:
 
 ```text
-0b739a1c020117b13ea8434a18244dc6b759d03f
+b04b8b2fb472212469d5cca5388daa5f89f1c8ba
 ```
 
 ### 4. Install the bootloader
@@ -217,9 +222,9 @@ Reboot only after installation reports success and both EFI files are present:
 sudo reboot
 ```
 
-The [1280×720 picker](https://github.com/ib-hussain/arch-bootloader/blob/0b739a1c020117b13ea8434a18244dc6b759d03f/docs/uefi-picker.png)
+The [1280×720 picker](https://github.com/ib-hussain/arch-bootloader/blob/b04b8b2fb472212469d5cca5388daa5f89f1c8ba/docs/uefi-picker.png)
 shows the blue Arch wallpaper, Arch icon, selection arrow, utility icons
-and a countdown. On a [1024×768 display](https://github.com/ib-hussain/arch-bootloader/blob/0b739a1c020117b13ea8434a18244dc6b759d03f/docs/uefi-picker-4x3.png),
+and a countdown. On a [1024×768 display](https://github.com/ib-hussain/arch-bootloader/blob/b04b8b2fb472212469d5cca5388daa5f89f1c8ba/docs/uefi-picker-4x3.png),
 the left and right edges of the wallpaper are cropped. Press Enter to boot immediately or wait ten seconds for
 automatic boot. GRUB then loads Linux without a second OS selection.
 The Arch logo should stay on black through normal startup.

@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 
 readonly BOOTLOADER_REPO="${RICE_BOOTLOADER_REPO:-https://github.com/ib-hussain/arch-bootloader.git}"
-readonly BOOTLOADER_COMMIT="0b739a1c020117b13ea8434a18244dc6b759d03f"
+readonly BOOTLOADER_COMMIT="b04b8b2fb472212469d5cca5388daa5f89f1c8ba"
 readonly PACKAGE_NAME="arch-rice-bootloader"
 readonly CONFIG_SOURCE="$REPO_ROOT/configs/bootloader/ploader.conf"
 readonly TARGET_USER="${RICE_TARGET_USER:-${SUDO_USER:-ibrahim}}"
@@ -322,6 +322,10 @@ main() {
         fail "could not determine the home directory for $TARGET_USER"
     readonly TARGET_HOME
 
+    if [[ -e /etc/arch-rice-bootloader/secure/active ]]; then
+        log "Keeping the active Secure Boot configuration and refreshing signed images."
+        exec /usr/local/lib/arch-rice-secure/secure-boot.sh refresh
+    fi
     secure_boot_enabled &&
         fail "Secure Boot is enabled; the GRUB and kernel trust chain is not configured"
     ESP="$(find_esp_mount)" ||

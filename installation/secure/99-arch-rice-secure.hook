@@ -1,0 +1,18 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = linux-lts
+Target = intel-ucode
+Target = amd-ucode
+Target = mkinitcpio
+Target = grub
+Target = systemd
+Target = systemd-ukify
+Target = plymouth
+Target = arch-rice-bootloader
+
+[Action]
+Description = Rebuilding and verifying the Arch Rice Secure Boot chain
+When = PostTransaction
+Exec = /usr/local/lib/arch-rice-secure/secure-boot.sh refresh

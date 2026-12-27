@@ -117,7 +117,7 @@ Passwords are set interactively in chroot. After the first boot, log into
 On x86-64 UEFI systems, the macOS-style **Arch Rice Bootloader** is the visible
 ten-second boot picker. The repository builds and installs the exact pinned
 [`arch-bootloader`](https://github.com/ib-hussain/arch-bootloader) revision
-`0b739a1c020117b13ea8434a18244dc6b759d03f`; it does not follow that
+`b04b8b2fb472212469d5cca5388daa5f89f1c8ba`; it does not follow that
 repository's moving `main` branch during installation.
 
 After **Arch Linux** is selected, Ploader displays a white Arch mark
@@ -150,10 +150,11 @@ display without stretching it. If the picker is invisible, consult
 with `log_level 2` in `EFI/ploader/ploader.conf`. Linux's journal begins too
 late to show Ploader's graphical initialization.
 
-Package 1-1 installs the verified, self-signed Ploader v1 release.
+Package 1-2 installs the verified, self-signed Ploader v1 release.
 For a reusable machine-owned key, see [local EFI signing](installation/installation.md#signing-and-secure-boot).
-Keep Secure Boot disabled until firmware trust and the downstream GRUB
-and Linux boot chain are configured and tested. On an existing UEFI installation, the
+Use the separate [Secure Boot procedure](installation/secure-boot.md) for
+owner enrollment, signed shim, restricted GRUB and a signed Arch LTS UKI.
+Leave Secure Boot off until the enrollment and test boot succeed. On an existing UEFI installation, the
 same idempotent bootloader stage can be run directly:
 
 ```bash
