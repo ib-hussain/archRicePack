@@ -132,6 +132,7 @@ run_root() {
     else
         command -v sudo >/dev/null 2>&1 || fail "sudo is required for: $*"
         command sudo -- "$@"
+        # this line has always had its errors and its still problematic
     fi
 }
 
