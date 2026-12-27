@@ -81,7 +81,7 @@ install_official_packages() {
     local -a missing=()
 
     read_package_file "$source_file" packages
-    log "Installing ${#packages[@]} official packages for $INSTALL_MODE mode."
+    log "Installing ${#packages[@]} official packages for $INSTALL_MODE mode. also we are in third file and install_official_packages function."
     if [[ "$INSTALL_MODE" == "desktop" ]]; then
         # The permanent policy ignores GNOME packages to protect the installed
         # desktop. The bootstrap config uses the same dated repositories without
@@ -126,7 +126,7 @@ mkdir -p -- "$TARGET_HOME/nano-backups"
 
 if [[ "$INSTALL_MODE" == "desktop" ]]; then
     log "ib: Reeached the line for 02 script to run with verification"
-    # bash "$SCRIPT_DIR/02-pin-gnome-x11.sh" --verify-only
+    bash "$SCRIPT_DIR/02-pin-gnome-x11.sh" --verify-only
     cat "$REPO_ROOT/configs/pacman/pacman.conf" | sudo tee /etc/pacman.conf
     log "ib: Replaced the pacman configuration with my own configuration so no one messes with anything now."
     install_official_packages "$REPO_ROOT/packages/rice-pacman-core.txt"

@@ -66,8 +66,10 @@ fi
 chown -R "$USER_NAME:$(id -gn "$USER_NAME")" "$USER_REPO"
 chmod +x "$USER_REPO/install-rice.sh" "$USER_REPO/installation/"*.sh "$USER_REPO/scripts/"*.sh
 
+# roadblock incoming
 RICE_TARGET_USER="$USER_NAME" bash "$USER_REPO/install-rice.sh" \
     --chroot --target-user "$USER_NAME"
+# roadblock passed
 
 case "$BOOT_MODE" in
     bios)

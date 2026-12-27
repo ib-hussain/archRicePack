@@ -26,7 +26,7 @@ do not disable that check without first implementing and testing a signing or
 shim workflow. `RICE_ESP_MOUNT` can identify a non-standard mounted FAT ESP;
 otherwise `/boot`, `/boot/efi`, and `/efi` are checked in that order.
 
-`grubFile.txt` and `linux-grubMaker-template.txt` are historical references.
+`grubFile.txt` and `linux-grubMaker-template.txt` were historical references in this folder and now present in the `archive-settings/` folder.
 The active GRUB and Ploader policies are generated idempotently by
 `chroot-common.sh` and the boot-asset stage.
 
