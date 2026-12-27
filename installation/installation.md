@@ -23,9 +23,40 @@ This refreshes the managed `ploader.conf`, including the ten-second timeout,
 and replaces any local diagnostic settings. Check the installed revision
 and EFI files in step 5 before rebooting. No manual GRUB reinstall is needed.
 
+### Signing and Secure Boot
+
+Version `1-1` installs the signed [Ploader v1 release](https://github.com/ib-hussain/arch-bootloader/tree/v1/release/1).
+The installer checks the pinned binary hash and EFI signature before copying,
+then verifies the installed image. The one-time release key was discarded.
+The certificate identifies Ibrahim Hussain (ib-hussain) by a self-asserted
+name. The signature applies to the EFI application only.
+
+For a persistent personal key, use this command instead of the normal upgrade.
+It builds from the pinned source and signs Ploader on this machine.
+
+```bash
+cd ~/archRicePack && git pull --ff-only origin main && sudo RICE_TARGET_USER="$(id -un)" bash installation/install-arch-bootloader.sh --sign-local
+```
+
+Future managed installs automatically reuse the local key. Back up
+`/etc/arch-rice-bootloader/signing/` securely offline. Never share the
+unencrypted root-only `db.key` or include it in a distributable VM or ISO.
+Only `db.cer` and `db.pem` are public. Check the local installation with
+
+```bash
+sudo sbverify --cert /etc/arch-rice-bootloader/signing/db.pem /boot/EFI/ploader/ploader_x64.efi
+sudo openssl x509 -in /etc/arch-rice-bootloader/signing/db.pem -noout -subject -fingerprint -sha256
+```
+
+**Keep Secure Boot disabled for this installer.** It does not enroll firmware
+keys, change the trust database, sign GRUB or authenticate the kernel and
+initramfs. A valid signature alone cannot establish that chain. Do not clear
+existing firmware keys. The independent GRUB recovery entry also needs trust
+before you can rely on it under Secure Boot.
+
 ### What changes after selecting Arch
 
-![1280×720 Arch Rice splash captured in a UEFI VM](https://raw.githubusercontent.com/ib-hussain/arch-bootloader/16d295b951649c40119c8c284562edb04f92aaf7/docs/arch-splash.png)
+![1280×720 Arch Rice splash captured in a UEFI VM](https://raw.githubusercontent.com/ib-hussain/arch-bootloader/0b739a1c020117b13ea8434a18244dc6b759d03f/docs/arch-splash.png)
 
 Both Enter and automatic selection draw the white Arch mark and the start
 of the bar on black. Hidden GRUB displays a matching still and keeps the
@@ -52,7 +83,7 @@ The command must print `UEFI OK`. Arch Rice Bootloader is an EFI application
 and cannot be installed on a legacy-BIOS system. Do not simply enable EFI on an
 already installed BIOS VM without first planning a BIOS-to-UEFI conversion.
 
-Secure Boot must be disabled because the current EFI binary is unsigned.
+Secure Boot must remain disabled until the full chain is trusted.
 
 ### 2. Confirm that the EFI System Partition is mounted
 
@@ -80,7 +111,7 @@ grep '^readonly BOOTLOADER_COMMIT=' installation/install-arch-bootloader.sh
 The pinned revision should be:
 
 ```text
-16d295b951649c40119c8c284562edb04f92aaf7
+0b739a1c020117b13ea8434a18244dc6b759d03f
 ```
 
 ### 4. Install the bootloader
@@ -128,11 +159,11 @@ cat /usr/share/arch-rice-bootloader/SOURCE_COMMIT
 Verify that the printed revision matches the pin in step 3.
 
 ```bash
-sudo cmp -s /usr/share/arch-rice-bootloader/ploader_x64.efi /boot/EFI/ploader/ploader_x64.efi && echo "EFI binary matches installed package"
+sudo sh -c 'cert=/usr/share/arch-rice-bootloader/ib-hussain.pem; if test -d /etc/arch-rice-bootloader/signing; then cert=/etc/arch-rice-bootloader/signing/db.pem; fi; sbverify --cert "$cert" /boot/EFI/ploader/ploader_x64.efi'
 ```
 
-The package revision alone is not enough: this confirms the new EFI binary
-was actually copied to the ESP. Adjust the ESP path when it is not mounted at `/boot`.
+This checks the signature on the EFI application that
+was copied to the ESP. Adjust the ESP path when it is not mounted at `/boot`.
 
 ```bash
 sudo efibootmgr | grep -E 'BootOrder|Arch Rice Bootloader|ArchLinux'
@@ -186,9 +217,9 @@ Reboot only after installation reports success and both EFI files are present:
 sudo reboot
 ```
 
-The [1280×720 picker](https://github.com/ib-hussain/arch-bootloader/blob/16d295b951649c40119c8c284562edb04f92aaf7/docs/uefi-picker.png)
+The [1280×720 picker](https://github.com/ib-hussain/arch-bootloader/blob/0b739a1c020117b13ea8434a18244dc6b759d03f/docs/uefi-picker.png)
 shows the blue Arch wallpaper, Arch icon, selection arrow, utility icons
-and a countdown. On a [1024×768 display](https://github.com/ib-hussain/arch-bootloader/blob/16d295b951649c40119c8c284562edb04f92aaf7/docs/uefi-picker-4x3.png),
+and a countdown. On a [1024×768 display](https://github.com/ib-hussain/arch-bootloader/blob/0b739a1c020117b13ea8434a18244dc6b759d03f/docs/uefi-picker-4x3.png),
 the left and right edges of the wallpaper are cropped. Press Enter to boot immediately or wait ten seconds for
 automatic boot. GRUB then loads Linux without a second OS selection.
 The Arch logo should stay on black through normal startup.
@@ -262,8 +293,8 @@ disk reported by `lsblk`, not an individual partition such as
 
 - `EFI variables are unavailable` means the VM was not booted with working
   UEFI firmware or `efivarfs` is unavailable.
-- `Secure Boot is enabled` means Secure Boot must be disabled before using the
-  unsigned build.
+- `Secure Boot is enabled` stops installation to protect the existing boot
+  chain. See [signing and Secure Boot](#signing-and-secure-boot).
 - GNU-EFI errors involving `ReallocatePool` or `AsciiStrLen` indicate an old
   repository checkout. Run `git pull --ff-only origin main` and retry.
 - If the picker is not visible or the wallpaper is corrupted, leave GRUB
