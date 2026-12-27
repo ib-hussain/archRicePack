@@ -26,6 +26,15 @@ and EFI files in step 5 before rebooting. No manual GRUB reinstall is needed.
 ### Signing and Secure Boot
 
 **For the full Secure Boot chain, follow [Secure Boot on Arch LTS](secure-boot.md).**
+Start with enforcement off and a recovery backup. Run the same command
+after each requested firmware step or reboot. It includes local signing.
+
+```bash
+cd ~/archRicePack && git pull --ff-only origin main && sudo bash installation/secure/secure-boot.sh setup
+```
+
+### Picker-only signing
+
 The standard installation below signs only the picker. An active secure
 installation redirects the standard installer to the signed image refresh
 so that desktop setup cannot overwrite the verified boot path.

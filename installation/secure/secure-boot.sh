@@ -43,6 +43,7 @@ check_chain() {
     for f in "$picker/ploader_x64.efi" "$dest"/{shimx64,grubx64,linux}.efi; do
         sbverify --cert "$keys/db.pem" "$f"
     done
+    openssl x509 -in "$keys/db.pem" -outform DER | cmp - "$keys/db.cer"
     cmp "$keys/db.cer" "$dest/owner.cer"
     openssl x509 -in "$keys/db.pem" -noout -fingerprint -sha256 -checkend 0
 }
@@ -93,8 +94,10 @@ build() {
     deploy "$keys/db.cer" "$dest/owner.cer"
     check_chain
 }
-case ${1:-} in
-prepare)
+is_vbox() {
+    [[ $(systemd-detect-virt --vm) == oracle || $(cat /sys/class/dmi/id/product_name 2>/dev/null) == VirtualBox ]]
+}
+prepare() {
     [[ $enabled == 0 && ! -e $state/active ]] || die 'Use refresh for an active installation.'
     [[ $(uname -r) == *-lts ]] || die 'Boot the installed Arch linux-lts entry first.'
     [[ ! -e $dest || -f $state/cmdline ]] || die 'Existing unmanaged EFI/ArchRice directory.'
@@ -124,34 +127,34 @@ prepare)
     grep -Fq '\EFI\ArchRice\shimx64.efi' "$state/secure.conf" || die 'Unexpected picker configuration.'
     flock -u 9
     "$lib/secure-boot.sh" refresh
-    echo 'Prepared. Append only EFI/ArchRice/owner.cer to firmware db. Read the activation guide.'
-    ;;
-refresh)
-    [[ -s $keys/db.key && -s $state/cmdline ]] || die 'Run prepare first. Never replace a lost signing key automatically.'
-    if [[ $enabled == 1 || -e $state/active ]]; then check_trust; fi
-    build
-    ;;
-vbox-db)
+    flock -n 9 || die 'Another update is running. Retry setup.'
+}
+owner_present() {
+    local rc=0
+    python "$here/db-check.py" "$keys/db.cer" 2>"$tmp/db-check.log" || rc=$?
+    case $rc in
+        0) return 0 ;;
+        3) return 1 ;;
+        *) cat "$tmp/db-check.log" >&2; exit "$rc" ;;
+    esac
+}
+vbox_db() {
     [[ $enabled == 0 && $(read_var SetupMode) == 1 ]] ||
         die 'This action requires Secure Boot off and Setup Mode with no Platform Key.'
-    [[ $(systemd-detect-virt --vm) == oracle || $(cat /sys/class/dmi/id/product_name 2>/dev/null) == VirtualBox ]] ||
-        die 'This action is only for a VirtualBox guest.'
+    is_vbox || die 'This action is only for a VirtualBox guest.'
     [[ -s $state/secure.conf && -s $keys/db.pem ]] || die 'Run prepare successfully first.'
     check_chain
-    openssl x509 -in "$keys/db.pem" -outform DER | cmp - "$keys/db.cer"
-    if python "$here/db-check.py" "$keys/db.cer" 2>"$tmp/db-check.log"; then
-        :
-    else
-        [[ $? == 3 ]] ||
-            { cat "$tmp/db-check.log" >&2; exit 1; }
-        command -v efi-updatevar >/dev/null || die 'Install efitools in Arch and retry.'
+    if ! owner_present; then
+        if ! command -v efi-updatevar >/dev/null || ! command -v cert-to-efi-sig-list >/dev/null; then
+            pacman -S --needed --noconfirm efitools
+        fi
         cert-to-efi-sig-list -g "$(cat /proc/sys/kernel/random/uuid)" "$keys/db.pem" "$tmp/owner.esl"
         efi-updatevar -a -e -f "$tmp/owner.esl" db
         python "$here/db-check.py" "$keys/db.cer"
     fi
     echo 'VirtualBox db ready. Power off fully and enroll the Oracle PK from the host. Leave Secure Boot off until activation.'
-    ;;
-activate)
+}
+activate() {
     [[ $enabled == 0 ]] || die 'Activate from a standard boot with Secure Boot off.'
     check_trust
     check_chain
@@ -159,8 +162,8 @@ activate)
     touch "$state/active"
     deploy "$state/secure.conf" "$picker/ploader.conf"
     echo 'Secure picker selected. Test with Secure Boot off first, then enable it in firmware.'
-    ;;
-verify)
+}
+verify() {
     check_chain
     check_trust
     cmp "$state/secure.conf" "$picker/ploader.conf"
@@ -168,12 +171,76 @@ verify)
     [[ -e $state/active && -f $hook ]] || die 'Secure update hook missing.'
     compgen -G "$efivars/StubInfo-*" >/dev/null || die 'No systemd-stub boot indication in this session.'
     echo 'Firmware Secure Boot active. Owner db certificate and installed EFI signatures verified.'
+}
+setup() {
+    local mode
+    [[ -f $here/99-arch-rice-secure.hook ]] || die 'Run setup from the archRicePack checkout.'
+    if [[ $enabled == 1 ]]; then
+        [[ -e $state/active ]] || die 'Secure Boot is already on. Disable it for initial setup.'
+        verify
+        return
+    fi
+    mode=$(read_var SetupMode)
+    [[ $mode == 0 || $mode == 1 ]] || die 'Cannot read SetupMode.'
+    if [[ ! -e $state/active && ! -s $dest/owner.cer ]]; then
+        [[ ! -e $keys/db.cer || -s $keys/db.key ]] || die 'Restore the original signing key before continuing.'
+        prepare
+    fi
+    [[ -s $keys/db.key && -s $state/secure.conf && -s $state/standard.conf ]] ||
+        die 'Incomplete installation. Check your original signing key and saved configuration.'
+    if [[ -e $state/active ]]; then
+        check_trust
+        check_chain
+        cmp "$state/secure.conf" "$picker/ploader.conf"
+        [[ -f $hook ]] || die 'Secure update hook missing.'
+        if compgen -G "$efivars/StubInfo-*" >/dev/null; then
+            echo 'Stub detected. If the Arch picker test boot succeeded, enable Secure Boot and rerun setup to verify.'
+        else
+            echo 'Reboot with Secure Boot off, choose Arch in the picker and rerun setup.'
+        fi
+        return
+    fi
+    if [[ $mode == 1 ]] && is_vbox; then
+        vbox_db
+        cat <<'HOST'
+On the Windows host, use PowerShell after shutdown. Adjust the VM name if needed.
+$vbox = "$env:ProgramFiles\Oracle\VirtualBox\VBoxManage.exe"; & $vbox modifynvram "Archlinux" enrollorclpk; if ($LASTEXITCODE -eq 0) { & $vbox modifynvram "Archlinux" secureboot --disable }
+Check both operations succeeded, boot Arch and rerun setup.
+HOST
+        return
+    fi
+    check_chain
+    if ! owner_present; then
+        echo 'In firmware append EFI/ArchRice/owner.cer to db. Check the fingerprint above. Never replace or clear keys.'
+        echo 'Keep Secure Boot off, reboot and rerun setup.'
+        return
+    fi
+    if [[ $mode == 1 ]]; then
+        echo 'Platform owner must provision PK and KEK. Preserve db, keep Secure Boot off and rerun setup.'
+        return
+    fi
+    activate
+    echo 'Reboot with Secure Boot off, choose Arch in the picker and rerun setup.'
+}
+case ${1:-} in
+setup) setup ;;
+prepare)
+    prepare
+    echo 'Prepared. Run setup to continue enrollment.'
     ;;
+refresh)
+    [[ -s $keys/db.key && -s $state/cmdline ]] || die 'Run prepare first. Never replace a lost signing key automatically.'
+    if [[ $enabled == 1 || -e $state/active ]]; then check_trust; fi
+    build
+    ;;
+vbox-db) vbox_db ;;
+activate) activate ;;
+verify) verify ;;
 restore)
     [[ $enabled == 0 && -s $state/standard.conf ]] || die 'Disable Secure Boot first and check standard.conf.'
     deploy "$state/standard.conf" "$picker/ploader.conf"
     rm -f "$state/active" "$hook"
     echo 'Standard GRUB picker restored. Owner keys retained.'
     ;;
-*) die 'Expected prepare, vbox-db, refresh, activate, verify or restore.' ;;
+*) die 'Expected setup, prepare, vbox-db, refresh, activate, verify or restore.' ;;
 esac

@@ -6,7 +6,7 @@ It requires firmware that can **append** an X.509 certificate to the UEFI
 allowed signature database (`db`). A GitHub identity alone does not confer
 firmware trust. No command here resets PK, KEK, db or dbx.
 
-## 1. Prepare while Secure Boot is off
+## One command per machine
 
 Take a VM snapshot including NVRAM. Have recovery media and any disk
 recovery keys available. Boot your normal installed LTS entry with your
@@ -15,9 +15,24 @@ one-off debugging flags or secrets before proceeding. The installer saves
 those options without BOOT_IMAGE and initrd in a root-owned file.
 The UKI includes the command line and is readable on the ESP.
 
+Start with Secure Boot off. Run this same command again after each requested
+firmware change or reboot. If you already ran `--sign-local` or `prepare`,
+it reuses your signing key and checks the prepared files.
+
 ```bash
-cd ~/archRicePack && git pull --ff-only origin main && sudo RICE_TARGET_USER="$(id -un)" bash installation/secure/secure-boot.sh prepare
+cd ~/archRicePack && git pull --ff-only origin main && sudo bash installation/secure/secure-boot.sh setup
 ```
+
+1. The first run prepares and signs the boot chain. Back up the owner key as described below.
+2. In VirtualBox Setup Mode it installs efitools if needed and appends the public certificate once. Follow the printed host instruction for the missing Platform Key. On physical machines, use the firmware menu below to append the certificate if missing.
+3. Rerun the command. Once it confirms User Mode and the certificate, it activates the signed picker path and update hook.
+4. Reboot with Secure Boot still off. Choose Arch at the picker, rerun the command and check for the stub indication.
+5. After a successful test, enable Secure Boot in firmware, boot Arch and rerun the command. Wait for **Firmware Secure Boot active**. Earlier prompts mean setup is pending.
+
+The following sections explain these stages. The individual subcommands
+are optional for troubleshooting. Skip them when using `setup`.
+
+## 1. Preparation
 
 Preparation also runs the standard local-signing install. It keeps the
 normal GRUB target selected, builds signed files under `/boot/EFI/ArchRice`,
@@ -39,7 +54,7 @@ sudo sha256sum /etc/arch-rice-bootloader/signing/db.cer /boot/EFI/ArchRice/owner
 
 Leave UEFI on and Secure Boot off. Back up the powered-off VM including
 its .nvram file. Do not reset the keys or initialize a new variable store.
-If preparation already succeeded, continue here. The picker certificate
+If setup printed **VirtualBox db ready**, skip to Windows PowerShell. The picker certificate
 belongs in db. VirtualBox uses its own separate Platform Key.
 
 In the Arch guest, while still in Setup Mode, run
@@ -68,7 +83,7 @@ require their own existing trust entries.
 
 ### Firmware with a key management menu
 
-Both hashes must match. In the VM's UEFI setup, open Secure Boot key
+Both hashes must match. In the machine's UEFI setup, open Secure Boot key
 management. If supported, select the allowed signature database **db**,
 choose append or enroll from file, and select `EFI/ArchRice/owner.cer` on
 the FAT partition. Verify the fingerprint. Save with enforcement still off

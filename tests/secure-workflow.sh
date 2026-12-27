@@ -72,3 +72,43 @@ cp "$db" first-db
 bash secure-boot.sh vbox-db
 cmp first-db "$db"
 echo 'PASS: VirtualBox Setup Mode guard, owner append, repeat without duplication'
+
+# Simulate only package installation and image generation on first run.
+sed -i '/^prepare() {/,/^}/c\prepare() { echo prepared >>calls; cp keys/db.cer esp/ArchRice/owner.cer; }' secure-boot.sh
+rm esp/ArchRice/owner.cer "vars/StubInfo-$guid"
+echo fixture >keys/db.key
+printf '\006\0\0\0' >"$db"
+cp "vars/SetupMode-$guid" "vars/SecureBoot-$guid"
+if bash secure-boot.sh setup; then exit 1; fi
+[[ ! -e calls ]]
+printf '\006\0\0\0\0' >"vars/SecureBoot-$guid"
+bash secure-boot.sh setup >log
+grep -q enrollorclpk log
+python db-check.py keys/db.cer
+cp "$db" enrolled
+bash secure-boot.sh setup >log
+cmp enrolled "$db"
+[[ $(cat calls) == prepared && ! -e state/active ]]
+cp "vars/SecureBoot-$guid" "vars/SetupMode-$guid"
+printf '\006\0\0\0' >"$db"
+bash secure-boot.sh setup >log
+grep -q 'append EFI/ArchRice/owner.cer' log
+[[ ! -e state/active && $(stat -c %s "$db") == 4 ]]
+printf x >>"$db"
+if bash secure-boot.sh setup >log; then exit 1; fi
+[[ ! -e state/active ]]
+cp enrolled "$db"
+bash secure-boot.sh setup >log
+cmp state/secure.conf esp/ploader/ploader.conf
+[[ -e state/active && -f test.hook ]]
+bash secure-boot.sh setup >log
+grep -q 'Reboot with Secure Boot off' log
+touch "vars/StubInfo-$guid"
+bash secure-boot.sh setup >log
+grep -q 'Stub detected' log
+printf '\006\0\0\0\001' >"vars/SecureBoot-$guid"
+bash secure-boot.sh setup >log
+grep -q 'Firmware Secure Boot active' log
+[[ $(cat calls) == prepared ]]
+cmp enrolled "$db"
+echo 'PASS: setup resumes from preparation through PK, manual enrollment, activation, test and verification'

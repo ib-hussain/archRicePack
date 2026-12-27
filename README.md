@@ -152,7 +152,7 @@ late to show Ploader's graphical initialization.
 
 Package 1-2 installs the verified, self-signed Ploader v1 release.
 For a reusable machine-owned key, see [local EFI signing](installation/installation.md#signing-and-secure-boot).
-Use the separate [Secure Boot procedure](installation/secure-boot.md) for
+Use the resumable [Secure Boot setup command](installation/secure-boot.md#one-command-per-machine) for
 owner enrollment, signed shim, restricted GRUB and a signed Arch LTS UKI.
 Leave Secure Boot off until the enrollment and test boot succeed. On an existing UEFI installation, the
 same idempotent bootloader stage can be run directly:
